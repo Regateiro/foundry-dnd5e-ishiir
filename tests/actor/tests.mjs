@@ -1,6 +1,7 @@
 // This file contains tests for the Actor class in the DND5E system.
 
 import { assert } from "../shared.mjs";
+import ActiveEffect5e from "../../module/documents/active-effect.mjs";
 
 /**
  * Run a test and log its name before execution.
@@ -989,7 +990,8 @@ async function test_thresholdZeroMaxHP(npc) {
  *
  * Logic: every rest decrements the counter when it is positive. A rest that begins with the
  * counter at 0 disables the effect and clears the flag. Reaching 0 during a rest leaves the
- * effect active until the next rest, and the rest summary names the effects disabled by that rest.
+ * effect active until the next rest with the default "At Dusk" timing, while "At Dawn" disables it
+ * during that same rest. The rest summary names the effects disabled by a rest.
  * @param {Actor5e} actor
  * @returns {Promise<object>}
  */
@@ -1031,8 +1033,24 @@ async function test_effectDurationRests(actor) {
   const get = id => actor.effects.get(id);
   const getRests = id => get(id).getFlag("dnd5e", "durationRests");
   const lastContent = () => messages[messages.length - 1]?.content ?? "";
+  const restValue = value => ActiveEffect5e.getRestDuration({ flags: { dnd5e: { durationRests: value } } });
+  const restTiming = value => ActiveEffect5e.getRestTiming({ flags: { dnd5e: { durationRestsTiming: value } } });
 
   try {
+    // Input normalization for the rest-duration helpers (pure, no actor mutation).
+    results.normalize_undefined = assert(null, ActiveEffect5e.getRestDuration({ flags: {} }));
+    results.normalize_null = assert(null, restValue(null));
+    results.normalize_blank = assert(null, restValue(""));
+    results.normalize_whitespace = assert(null, restValue("  "));
+    results.normalize_text = assert(null, restValue("abc"));
+    results.normalize_negative = assert(null, restValue(-2));
+    results.normalize_zero = assert(0, restValue(0));
+    results.normalize_fraction = assert(2, restValue(2.9));
+    results.normalize_string = assert(3, restValue("3"));
+    results.timing_default = assert("dusk", ActiveEffect5e.getRestTiming({ flags: {} }));
+    results.timing_invalid = assert("dusk", restTiming("bogus"));
+    results.timing_dawn = assert("dawn", restTiming("dawn"));
+
     // Ensure a long rest has usable HP data.
     await actor.update({ "system.attributes.hp.max": 10, "system.attributes.hp.value": 10 });
 
@@ -1212,6 +1230,40 @@ async function test_effectDurationRests(actor) {
     // 34: The effects list marks dawn-anchored durations.
     id = await makeEffect(2, "Rest Duration Dawn 04", "dawn");
     results.display_dawn = assert("2 Rests (Dawn)", get(id).durationDisplay);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 35: Fractional values are floored before ticking (2.9 → 2 → 1).
+    id = await makeEffect(2.9, "Rest Duration Fraction");
+    await rest();
+    results.fraction_floored = assert(1, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 36: A negative value is invalid and treated as "no limit".
+    id = await makeEffect(-1, "Rest Duration Negative");
+    await rest();
+    results.negative_untouched = assert(-1, getRests(id));
+    results.negative_enabled = assert(false, get(id).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 37: Two tracked effects both tick during the same rest.
+    const idA = await makeEffect(2, "Rest Duration Multi A");
+    const idB = await makeEffect(1, "Rest Duration Multi B");
+    await rest();
+    results.multi_a = assert(1, getRests(idA));
+    results.multi_b = assert(0, getRests(idB));
+    results.multi_b_enabled = assert(false, get(idB).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [idA, idB]);
+    effectIds.delete(idA);
+    effectIds.delete(idB);
+
+    // 38: An invalid timing value behaves like "At Dusk" (grace day).
+    id = await makeEffect(1, "Rest Duration Bad Timing", "bogus");
+    await rest();
+    results.bad_timing_value = assert(0, getRests(id));
+    results.bad_timing_enabled = assert(false, get(id).disabled);
     await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
     effectIds.delete(id);
 

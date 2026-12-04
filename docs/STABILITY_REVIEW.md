@@ -205,6 +205,10 @@ could leave actors or a changed threshold behind.
 removal, and threshold restoration run in `finally` blocks. The documented TRUSTED test role remains
 usable; its live permissions were not verified here.
 
+**Updated.** The one-shot `runTestsOnReady` opt-in described above was later removed. The `TestRunner`
+user now always runs the bundled suite automatically when the world finishes loading, with no setting
+to enable. Per-suite failures are printed to the browser console and summarized in a notification.
+
 ---
 
 ## Nice to have
@@ -349,7 +353,8 @@ conditional.
 **Applied:** findings 1–5, 7, 8, and 10. Added regressions for Shift distance forwarding, absent
 ruler elevation data, below-threshold FP-first damage, token sort tie-breaking, and ruler broadcast
 coalescing. Actor test actors, hook listeners, and the threshold setting are now cleaned up in
-`finally`; the TestRunner requires a one-shot client opt-in.
+`finally`. The one-shot `runTestsOnReady` client opt-in was later removed; the `TestRunner` user now
+always runs the bundled suite automatically on `ready`.
 
 **Deferred:** finding 6's position-sort batching needs in-Foundry profiling before changing render
 timing. Finding 9's pooled HP display is unchanged because temporary/armor HP may intentionally exceed

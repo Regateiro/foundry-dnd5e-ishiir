@@ -96,19 +96,26 @@ These tests exercise the full behaviour of `Actor.applyDamage` for both characte
 | 02 | Long rest after the short rest | Counter becomes 1 (long rests behave like short rests). |
 | 03 | Rest that takes the counter from 1 to 0 | Counter is 0, effect is **still enabled**. |
 | 04 | Next rest, starting at 0 | Effect is disabled and `flags.dnd5e.durationRests` is deleted. |
-| 05 | Rest on an already-disabled effect | Counter is untouched. |
-| 06 | Effect without `durationRests` | Untouched and still enabled. |
-| 07 | `durationRests: null` | Treated as "no limit"; untouched. |
-| 08 | Effect transferred from an item | Copied effect on the actor decrements normally. |
-| 09 | Rest at 0, rest summary enabled | Counter is 0 before the rest; summary lists the disabled effect. |
-| 10 | Rest that only reaches 0 | Summary does **not** list the effect yet. |
-| 11 | `chat: false` on a rest that disables | Effect is still disabled, no chat message is created. |
-| 12 | `dnd5e.preRestCompleted` returns `false` | Counter is not ticked. |
-| 13 | Re-enabling an auto-disabled effect | No rest limit remains (flag was deleted), so it stays enabled. |
-| 14 | Effect list duration label | `2 Rests`, `1 Rest`, `0 Rests` for the matching counter values. |
-| 15 | "At Dawn", `durationRests: 1` | The rest takes the counter to 0 and disables the effect immediately. |
-| 16 | "At Dawn", `durationRests: 2` | 2 → 1 (active) → 0 and disabled. |
-| 17 | "At Dawn", `durationRests: 3` | 3 → 2 → 1 (active) → 0 and disabled. |
-| 18 | Explicit "At Dusk", `durationRests: 1` | 1 → 0 (active) → disabled by the next rest. |
-| 19 | Effect list label with "At Dawn" | `2 Rests (Dawn)`. |
+| 05 | Effect created with `durationRests: 0` | Disabled by the next rest and `flags.dnd5e.durationRests` is deleted. |
+| 06 | Rest on an already-disabled effect | Counter is untouched. |
+| 07 | Effect without `durationRests` | Untouched and still enabled. |
+| 08 | `durationRests: null` | Treated as "no limit"; untouched. |
+| 09 | Effect transferred from an item | Copied effect on the actor decrements normally. |
+| 10 | Rest at 0, rest summary enabled | Counter is 0 before the rest; summary lists the disabled effect. |
+| 11 | Rest that only reaches 0 | Summary does **not** list the effect yet. |
+| 12 | `chat: false` on a rest that disables | Effect is still disabled, no chat message is created. |
+| 13 | `dnd5e.preRestCompleted` returns `false` | Counter is not ticked. |
+| 14 | Re-enabling an auto-disabled effect | No rest limit remains (flag was deleted), so it stays enabled. |
+| 15 | Effect list duration label | `2 Rests`, `1 Rest`, `0 Rests` for the matching counter values. |
+| 16 | "At Dawn", `durationRests: 1` | The rest takes the counter to 0 and disables the effect immediately. |
+| 17 | "At Dawn", `durationRests: 2` | 2 → 1 (active) → 0 and disabled. |
+| 18 | "At Dawn", `durationRests: 3` | 3 → 2 → 1 (active) → 0 and disabled. |
+| 19 | Explicit "At Dusk", `durationRests: 1` | 1 → 0 (active) → disabled by the next rest. |
+| 20 | Effect list label with "At Dawn" | `2 Rests (Dawn)`. |
+| 21 | Input normalization helpers | blank/null/whitespace/text/negative → `null`; `0` → `0`; `2.9` → `2`; `"3"` → `3`. |
+| 22 | Invalid timing value | Defaults to `"dusk"`. |
+| 23 | Fractional counter (`2.9`) | Floored to 2, then a rest leaves 1. |
+| 24 | Negative counter (`-1`) | Treated as "no limit"; untouched and enabled. |
+| 25 | Two tracked effects, one rest | Both tick in the same rest (2 → 1 and 1 → 0). |
+| 26 | Invalid timing on an effect | Behaves like "At Dusk": 1 → 0 and stays active. |
 

@@ -134,23 +134,30 @@ export default class ActiveEffect5e extends ActiveEffect {
    *
    * WHY NEEDED: Core effect durations (seconds/rounds/turns) are tied to world time and combat, not
    * to rests. This provides a rest-based lifetime for effects that should expire as the party rests.
+   *
+   * Invalid input is treated as "no limit" (negative numbers, whitespace, non-numeric strings), and
+   * fractional values are floored because a rest is an indivisible unit. An explicit 0 is kept and
+   * means the effect is already expired.
    * @param {ActiveEffect5e} effect  The effect to read.
    * @returns {number|null}          Rests remaining, or `null` when the effect has no rest limit.
    */
   static getRestDuration(effect) {
     const raw = effect.flags?.dnd5e?.durationRests;
-    if ( (raw === undefined) || (raw === null) || (raw === "") ) return null;
+    if ( (raw === undefined) || (raw === null) ) return null;
+    if ( (typeof raw === "string") && (raw.trim() === "") ) return null;
     const value = Number(raw);
-    if ( !Number.isFinite(value) ) return null;
-    return Math.max(0, value);
+    if ( !Number.isFinite(value) || (value < 0) ) return null;
+    return Math.floor(value);
   }
 
   /* --------------------------------------------- */
 
   /**
-   * Read when the rest-based duration starts counting.
+   * Read the effect's rest-based end timing from its flags.
    * @param {ActiveEffect5e} effect  The effect to read.
-   * @returns {"dawn"|"dusk"}        `"dawn"` when the effect ends as soon as the counter reaches 0.
+   * @returns {"dawn"|"dusk"}        `"dawn"` when the effect is disabled by the rest that takes the
+   *                                 counter to 0; `"dusk"` (the default when the flag is absent or
+   *                                 invalid) when it survives that rest and is disabled by the next.
    */
   static getRestTiming(effect) {
     return effect.flags?.dnd5e?.durationRestsTiming === "dawn" ? "dawn" : "dusk";
@@ -242,7 +249,7 @@ export default class ActiveEffect5e extends ActiveEffect {
     }
 
     if ( !updates.length ) return expired;
-    await actor.updateEmbeddedDocuments("ActiveEffect", updates, { dnd5eRestTick: true });
+    await actor.updateEmbeddedDocuments("ActiveEffect", updates);
     return expired;
   }
 

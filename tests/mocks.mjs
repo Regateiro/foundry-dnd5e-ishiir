@@ -32,12 +32,17 @@ export class MockManager {
   }
 
   /**
-   * Save and set a new globalThis.game value.
+   * Save and set a new game value.
+   *
+   * NOTE: Foundry's core `foundry.js` is a classic script that declares `let game`, which creates a
+   * global lexical binding that shadows `globalThis.game` for every module. Assigning only the
+   * property would therefore leave system modules reading the real game. Assign the bare identifier
+   * as well so mocks actually take effect.
    * @param {*} val The game mock object to set
    * @returns {MockManager} this for chaining
    */
   setGame(val) {
-    globalThis.game = val;
+    game = globalThis.game = val; // eslint-disable-line no-global-assign
     return this;
   }
 
@@ -91,7 +96,7 @@ export class MockManager {
    */
   restore() {
     globalThis.canvas = this._origCanvas;
-    globalThis.game = this._origGame;
+    game = globalThis.game = this._origGame; // eslint-disable-line no-global-assign
     if (this._origCONST !== undefined) {
       globalThis.CONST = this._origCONST;
     } else {
@@ -123,11 +128,11 @@ export async function mockGlobals(canvasValue, gameValue, fn) {
   const origGame = globalThis.game;
   try {
     globalThis.canvas = canvasValue;
-    globalThis.game = gameValue;
+    game = globalThis.game = gameValue; // eslint-disable-line no-global-assign
     return await fn();
   } finally {
     globalThis.canvas = origCanvas;
-    globalThis.game = origGame;
+    game = globalThis.game = origGame; // eslint-disable-line no-global-assign
   }
 }
 

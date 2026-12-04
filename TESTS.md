@@ -1,9 +1,9 @@
 # Tests — Sieg5e Runtime Test Suite
 
 This document maps every logic case covered by each runtime test, organized by module.
-Tests run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`. To run automatically on
-startup, enable **Run system tests on next load** in client settings for the `TestRunner` user; the
-one-shot setting resets after starting the suite.
+Tests run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`. The `TestRunner` user
+always runs the bundled suite automatically when the world finishes loading — there is no opt-in
+setting. Per-suite failures are printed to the browser console and summarized in a notification.
 
 ---
 
@@ -230,17 +230,19 @@ Tests the ruler elevation feature in `module/canvas/ruler-elevation.mjs`.
 | `remove_04/05` | Single segment: does NOT pop (keeps [originalValue]) |
 | `remove_06` | Null elevations array → no error thrown (guard check) |
 
-### 2I. moveToken Patch — Token Elevation Application
+### 2I. moveToken Patch — Real Patch Execution
 
 | Test ID | Logic Case Covered |
 |---------|-------------------|
-| `move_01` | No segments → early return false, no elevation applied |
-| `move_02` | Cumulative elevation = 0 → token NOT updated (guard) |
-| `move_03/04` | Non-zero cumulative → token elevation calculated and rounded to nearest 5ft |
-| `move_05` | Rounding: exact multiple of 5 stays exact (12ft → 15ft with ceil) |
-| `move_06` | Rounding: another exact case |
-| `move_07` | Rounding: single grid unit = 5ft, rounds to 5 |
-| `move_08` | Fractional elevation (2.4 units → 12ft) → ceil(12/5)*5 = 15ft |
+| `move_01` | No controlled token under the ruler origin → `false`, nothing moves |
+| `move_02` | Zero cumulative elevation → `true`, tokens move |
+| `move_02_no_elevation` | Zero cumulative elevation → no elevation update issued |
+| `move_03` | Cumulative 2 grid units (5ft grid) → `true` |
+| `move_04` | Token elevation after the move = 10ft |
+| `move_05` | Two selected tokens → `true` |
+| `move_06/07` | Both selected tokens receive the same +10ft delta |
+| `move_08` | Collision on any selected token → `false` (whole group blocked) |
+| `move_09` | Collision blocks movement → no token is moved |
 
 ### 2J. setupRulerElevation — Initialization Flow
 

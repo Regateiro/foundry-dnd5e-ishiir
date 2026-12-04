@@ -1,6 +1,11 @@
 // This file contains runtime tests for the Ruler Elevation feature.
 // Tests mock Foundry VTT globals (canvas, Ruler, game, CONST) and validate
 // elevation adjustment, 3D distance computation, and patch behavior.
+//
+// Foundry's core foundry.js is a classic script that declares `let game`, creating a global lexical
+// binding that shadows `globalThis.game` for modules. Tests must assign the bare identifier too, or
+// system code would keep reading the real game.
+/* eslint-disable no-global-assign */
 
 import * as RulerElevation from "../../module/canvas/ruler-elevation.mjs";
 import { getGridDistance as _getGridDistance } from "../../module/canvas/grid.mjs";
@@ -1018,109 +1023,120 @@ async function test_installRulerPatches_removeWaypoint() {
 /* ============================================ */
 
 /**
- * Test Ruler.moveToken patch applies elevation to token.
- * Tests the patch logic directly.
+ * Test the patched Ruler.prototype.moveToken.
+ *
+ * Exercises the production patch directly: no selection, zero cumulative elevation, positive
+ * elevation, multi-token movement, and an all-or-nothing collision check.
  * @returns {Promise<object>}
  */
 async function test_installRulerPatches_moveToken() {
   const results = {};
-
   const origCanvas = globalThis.canvas;
   const origGame = globalThis.game;
 
-  // Mock game for permission check
-  globalThis.game = { user: { hasPermission: () => false } };
-
-  // Install patches on a test canvas
+  // Install the patches on a minimal canvas so Ruler.prototype.moveToken exists.
   const mockCanvas = {
     _sieg5eRulerPatched: false,
     app: { view: { addEventListener: () => {} } },
-    controls: {
-      ruler: {
-        segments: [{ distance: 5, cumDistance: 5, cumDeltaElevation: 0, last: true }],
-        segmentElevations: [0],
-        _state: 2,
-        ruler: { clear: () => {} },
-        _drawMeasuredPath: () => {},
-        toJSON: () => ({ x: 0, y: 0 })
-      }
-    }
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} },
+    scene: { grid: { distance: 5, units: "ft" } },
+    tokens: { controlled: [] }
   };
   globalThis.canvas = mockCanvas;
   RulerElevation.installRulerPatches(mockCanvas);
+  const patchedMoveToken = Ruler.prototype.moveToken;
 
-  // Save original moveToken
-  const origMoveToken = Ruler.prototype.moveToken;
+  // The patch reads game.paused / game.user.isGM; getGridDistance reads canvas.scene.grid.
+  game = globalThis.game = { paused: false, user: { isGM: true } };
 
-  // Test 01: No segments — returns false (early return guard)
-  const ruler_noSegs = { segments: [], segmentElevations: [], _getMovementToken: () => null };
-  // Override moveToken to a no-op that returns false for no segments
-  Ruler.prototype.moveToken = async function() {
-    if (!this.segments || this.segments.length === 0) return false;
-    return true;
+  /**
+   * Build a mock token whose footprint contains the ruler origin.
+   * @param {string} id
+   * @param {number} x
+   * @param {number} y
+   * @param {number} [elevation]
+   * @returns {object}
+   */
+  const makeToken = (id, x, y, elevation = 0) => {
+    const doc = {
+      id,
+      elevation,
+      updates: [],
+      update: async data => {
+        doc.updates.push(data);
+        if ( Number.isFinite(data.elevation) ) doc.elevation = data.elevation;
+      }
+    };
+    return { id, x, y, w: 1, h: 1, document: doc, checkCollision: () => false };
   };
-  const moveResult = await Ruler.prototype.moveToken.call(ruler_noSegs);
-  results.move_01 = assert(false, moveResult);
 
-  // Test 02: Cumulative = 0 — should NOT update token elevation
-  const tokenDoc2 = { elevation: 10, _updatedElevation: undefined };
-  tokenDoc2.update = async d => { tokenDoc2._updatedElevation = d.elevation; };
-  const token2 = { document: tokenDoc2 };
-  const ruler_zeroElev = {
-    segments: [{ distance: 5, cumDistance: 5, cumDeltaElevation: 0, last: true }],
-    segmentElevations: [0],
-    _getMovementToken: () => token2
-  };
-  const cumElev2 = ruler_zeroElev.segmentElevations?.reduce((a, b) => a + b, 0) || 0;
-  const shouldUpdate2 = cumElev2 !== 0;
-  results.move_02 = assert(true, !shouldUpdate2);
+  /**
+   * Build a mock ruler whose origin is on the supplied token.
+   * @param {object} token
+   * @param {number[]} elevations
+   * @returns {object}
+   */
+  const makeRuler = (token, elevations) => ({
+    segments: elevations.map((_, i) => ({
+      ray: {
+        A: { x: token.x + 0.5 + i, y: token.y + 0.5 },
+        B: { x: token.x + 5.5 + i, y: token.y + 0.5 }
+      }
+    })),
+    segmentElevations: [...elevations],
+    _state: 2,
+    visible: true,
+    destination: { x: token.x + 5.5, y: token.y + 0.5 },
+    waypoints: [{ x: token.x + 0.5, y: token.y + 0.5 }],
+    _animateMovement: async () => {},
+    _endMeasurement: () => {}
+  });
 
-  // Test 03: Cumulative = 2 — should update token elevation
-  const tokenDoc3 = { elevation: 0, _updatedElevation: undefined };
-  tokenDoc3.update = async d => { tokenDoc3._updatedElevation = d.elevation; };
-  const token3 = { document: tokenDoc3 };
-  const ruler_nonzeroElev = {
-    segments: [{ distance: 5, cumDistance: 5, cumDeltaElevation: 0, last: true }],
-    segmentElevations: [2],
-    _getMovementToken: () => token3
-  };
-  const cumElev3 = ruler_nonzeroElev.segmentElevations?.reduce((a, b) => a + b, 0) || 0;
-  const shouldUpdate3 = cumElev3 !== 0;
-  const elevDelta3 = cumElev3 * 5; // 10ft
-  const roundedDelta3 = Math.ceil(elevDelta3 / 5) * 5;
-  results.move_03 = assert(true, shouldUpdate3);
-  results.move_04 = assert(10, roundedDelta3);
+  try {
+    // 01: No controlled token under the origin → no movement.
+    mockCanvas.tokens.controlled = [];
+    results.move_01 = assert(false, await Ruler.prototype.moveToken.call(makeRuler(makeToken("a", 0, 0), [0])));
 
-  // Test 04: Rounding — 3 grid units * 5 = 15ft, already multiple of 5
-  const tokenDoc4 = { elevation: 0, _updatedElevation: undefined };
-  tokenDoc4.update = async d => { tokenDoc4._updatedElevation = d.elevation; };
-  const rounded4 = Math.ceil((3 * 5) / 5) * 5;
-  results.move_05 = assert(15, rounded4);
+    // 02: Zero cumulative elevation → tokens move but no elevation update is issued.
+    const tokenB = makeToken("b", 0, 0);
+    mockCanvas.tokens.controlled = [tokenB];
+    results.move_02 = assert(true, await Ruler.prototype.moveToken.call(makeRuler(tokenB, [0])));
+    results.move_02_no_elevation = assert(0, tokenB.document.updates.length);
 
-  // Test 05: Rounding — 2 grid units * 5 = 10ft, ceil(10/5)*5 = 10
-  const rounded5 = Math.ceil((2 * 5) / 5) * 5;
-  results.move_06 = assert(10, rounded5);
+    // 03: Cumulative 2 grid units → +10ft.
+    const tokenC = makeToken("c", 0, 0);
+    mockCanvas.tokens.controlled = [tokenC];
+    results.move_03 = assert(true, await Ruler.prototype.moveToken.call(makeRuler(tokenC, [2])));
+    results.move_04 = assert(10, tokenC.document.elevation);
 
-  // Test 06: Rounding — 1 grid unit * 5 = 5ft, ceil(5/5)*5 = 5
-  const rounded6 = Math.ceil((1 * 5) / 5) * 5;
-  results.move_07 = assert(5, rounded6);
+    // 04: Every selected token moves and receives the same elevation delta.
+    const tokenD = makeToken("d", 0, 0);
+    const tokenE = makeToken("e", 1, 0);
+    mockCanvas.tokens.controlled = [tokenD, tokenE];
+    results.move_05 = assert(true, await Ruler.prototype.moveToken.call(makeRuler(tokenD, [1, 1])));
+    results.move_06 = assert(10, tokenD.document.elevation);
+    results.move_07 = assert(10, tokenE.document.elevation);
 
-  // Test 07: Rounding — fractional result rounds up (12ft -> 15ft)
-  const tokenDoc7 = { elevation: 0, _updatedElevation: undefined };
-  tokenDoc7.update = async d => { tokenDoc7._updatedElevation = d.elevation; };
-  const token7 = { document: tokenDoc7 };
-  const ruler_frac = {
-    segments: [{ distance: 5, cumDistance: 5, cumDeltaElevation: 0, last: true }],
-    segmentElevations: [2.4], // 2.4 * 5 = 12ft → ceil(12/5)*5 = 15
-    _getMovementToken: () => token7
-  };
-  const rounded7 = Math.ceil((ruler_frac.segmentElevations.reduce((a, b) => a + b, 0) * 5) / 5) * 5;
-  results.move_08 = assert(15, rounded7);
+    // 05: A collision on any selected token blocks the whole group.
+    const tokenF = makeToken("f", 0, 0);
+    const tokenG = makeToken("g", 1, 0);
+    tokenG.checkCollision = () => true;
+    mockCanvas.tokens.controlled = [tokenF, tokenG];
+    const origError = ui.notifications.error;
+    ui.notifications.error = () => {};
+    try {
+      results.move_08 = assert(false, await Ruler.prototype.moveToken.call(makeRuler(tokenF, [1])));
+    } finally {
+      ui.notifications.error = origError;
+    }
+    results.move_09 = assert(0, tokenF.document.updates.length);
+  } finally {
+    Ruler.prototype.moveToken = patchedMoveToken;
+    globalThis.canvas = origCanvas;
+    game = globalThis.game = origGame;
+  }
 
-  // Restore
-  Ruler.prototype.moveToken = origMoveToken;
-  globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
   return results;
 }
 
@@ -1173,16 +1189,13 @@ async function test_setupRulerElevation() {
     },
     set: async function() {}
   };
-  globalThis.game = { settings: mockSettings };
+  game = globalThis.game = { settings: mockSettings };
 
   // Test 01-02: measureDistances is set
   globalThis.canvas = mockGameCanvas;
   RulerElevation.setupRulerElevation(mockGameCanvas, mockCanvasModule);
   const measureMatch = mockGameCanvas.grid.measureDistances === mockCanvasModule.measureDistances;
   results.measureDistances_set = assert(true, measureMatch);
-
-  // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
-  mockGameCanvas.grid.parent.diagonalRule = "5105";
 
   // Test 03-04: diagonalRule set from game.settings for square grid
   const hexTypes = [3, 4, 5, 6]; // HEXODDR, HEXEVENR, HEXODDQ, HEXEVENQ
@@ -1240,7 +1253,7 @@ async function test_setupRulerElevation() {
   if (origCanvas && origMeasureDistances) globalThis.canvas.grid.measureDistances = origMeasureDistances;
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
 
   return results;
 }
@@ -1266,7 +1279,7 @@ async function test_adjustElevationChain() {
     get: () => "555",
     set: async () => {}
   };
-  globalThis.game = { settings: mockSettings, user: { hasPermission: () => false } };
+  game = globalThis.game = { settings: mockSettings, user: { hasPermission: () => false } };
 
   const mockCanvas = {
     _sieg5eRulerPatched: false,
@@ -1295,9 +1308,6 @@ async function test_adjustElevationChain() {
   globalThis.canvas = mockCanvas;
 
   RulerElevation.setupRulerElevation(mockCanvas, { measureDistances: s => s.map(() => 5) });
-
-  // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
-  mockCanvas.grid.parent.diagonalRule = "555";
 
   const ruler = mockCanvas.controls.ruler;
 
@@ -1329,7 +1339,7 @@ async function test_adjustElevationChain() {
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
   return results;
 }
 
@@ -1374,7 +1384,7 @@ async function test_adjustElevationChainEUCL() {
 
   RulerElevation.setupRulerElevation(mockCanvas, { measureDistances: s => s.map(() => 5) });
 
-  // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
+  // This test does not mock game.settings, so force the rule explicitly.
   mockCanvas.grid.parent.diagonalRule = "EUCL";
 
   const ruler = mockCanvas.controls.ruler;
@@ -1407,7 +1417,7 @@ async function test_adjustElevationChainEUCL() {
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
   return results;
 }
 
@@ -1452,7 +1462,7 @@ async function test_adjustElevationChain5105() {
 
   RulerElevation.setupRulerElevation(mockCanvas, { measureDistances: s => s.map(() => 5) });
 
-  // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
+  // This test does not mock game.settings, so force the rule explicitly.
   mockCanvas.grid.parent.diagonalRule = "5105";
 
   const ruler = mockCanvas.controls.ruler;
@@ -1491,7 +1501,7 @@ async function test_adjustElevationChain5105() {
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
   return results;
 }
 
@@ -1570,7 +1580,7 @@ async function test_adjustElevationChainHex() {
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
   return results;
 }
 
@@ -2167,7 +2177,7 @@ async function test_computeDistanceInvocation() {
     get: () => "EUCL",
     set: async () => {}
   };
-  globalThis.game = { settings: mockSettings, user: { hasPermission: () => false } };
+  game = globalThis.game = { settings: mockSettings, user: { hasPermission: () => false } };
 
   let measuredGridSpaces = null;
   const measureDistances = (segments, options={}) => {
@@ -2203,9 +2213,6 @@ async function test_computeDistanceInvocation() {
   globalThis.canvas = mockCanvas;
 
   RulerElevation.setupRulerElevation(mockCanvas, { measureDistances });
-
-  // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
-  mockCanvas.grid.parent.diagonalRule = "EUCL";
 
   const ruler = mockCanvas.controls.ruler;
 
@@ -2269,7 +2276,7 @@ async function test_computeDistanceInvocation() {
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;
   globalThis.canvas = origCanvas;
-  globalThis.game = origGame;
+  game = globalThis.game = origGame;
   return results;
 }
 

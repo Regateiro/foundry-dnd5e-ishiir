@@ -290,7 +290,7 @@ async function runSystemTests() {
   try {
     tests = await import("./tests/tests.mjs");
   } catch(err) {
-    ui.notifications.error(`Failed to load test suite: ${err.message}`, { localize: true });
+    ui.notifications.error(`Failed to load test suite: ${err.message}`);
     console.error("[BUG-FIXES] Import error:", err);
     return;
   }
@@ -316,13 +316,13 @@ async function runSystemTests() {
 
     // Overall summary notification
     if ( allFailures.length === 0 ) {
-      ui.notifications.info("All tests passed successfully!", { localize: true });
+      ui.notifications.info("All tests passed successfully!");
     } else {
-      ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the console for details.`, { localize: true });
+      ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the console for details.`);
       console.error(`\n📊 Total: ${allFailures.length} failure(s)`);
     }
   } catch(err) {
-    ui.notifications.error(`Test runner error: ${err.message}`, { localize: true });
+    ui.notifications.error(`Test runner error: ${err.message}`);
     console.error("[BUG-FIXES] Test run failed:", err);
   }
 }
@@ -340,9 +340,6 @@ Hooks.once("ready", async function() {
     if ( rules ) rules.apps = [new applications.journal.SRDCompendium(rules)];
   }
 
-  // The TestRunner account always runs the bundled test suite.
-  if ( game.user.name === "TestRunner" ) await runSystemTests();
-
   // Wait to register hotbar drop hook on ready so that modules could register earlier if they want to
   Hooks.on("hotbarDrop", (_bar, data, slot) => {
     if ( ["Item", "ActiveEffect"].includes(data.type) ) {
@@ -357,6 +354,10 @@ Hooks.once("ready", async function() {
   if ( savedCheck ) {
     GroupCheckManager.restoreFromSetting(savedCheck);
   }
+
+  // The TestRunner account always runs the bundled test suite. Run it after the rest of the ready
+  // initialisation so core hooks and client state are in place before the (world-mutating) suite.
+  if ( game.user.name === "TestRunner" ) await runSystemTests();
 
   if ( !game.user.isGM ) return;
   const cv = game.settings.get("dnd5e", "systemMigrationVersion") || game.world.flags.dnd5e?.version;

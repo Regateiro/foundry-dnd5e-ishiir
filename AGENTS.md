@@ -664,7 +664,7 @@ Cancel: same flow, no chat card.
 ## 13. Effect Duration in Rests
 
 ### Overview
-Effects can carry a custom **duration measured in rests** (`flags.dnd5e.durationRests`). Every short or long rest consumes one unit. When a rest *begins* with the counter at 0, the effect is disabled and its flag is cleared; effects that reach 0 during a rest stay active until the next rest, so "end of day" buffs remain usable. Disabled effects are reported in the standard rest summary chat message.
+Effects can carry a custom **duration measured in rests** (`flags.dnd5e.durationRests`). Every short or long rest consumes one unit. The companion `flags.dnd5e.durationRestsTiming` flag (`"dawn"` | `"dusk"`, default `"dusk"`) controls when the effect is disabled: **At Dawn** disables the effect at the rest that takes the counter to 0, while **At Dusk** (default) lets it survive that rest and disables it at the next rest, which begins at 0. Disabled effects are reported in the standard rest summary chat message, and both flags are deleted.
 
 ### Data Flow
 ```
@@ -688,8 +688,9 @@ Actor5e#_rest(chat, newDay, recoverArmorMastery, longRest, ...)
     └─ Hooks.callAll("dnd5e.restCompleted", actor, result)
 
 ActiveEffect5e#prepareDerivedData()
-    → durationRests   (number|null)
-    → durationDisplay (core duration · "N Rests")
+    → durationRests       (number|null)
+    → durationRestsTiming ("dawn"|"dusk")
+    → durationDisplay     (core duration · "N Rests" · "(Dawn)" when dawn)
 
 ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect sheet)
     → appends templates/apps/effect-duration-rests.hbs to .tab[data-tab="duration"]
@@ -698,20 +699,20 @@ ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect she
 ### Key Files
 | File | Role |
 |------|------|
-| `module/documents/active-effect.mjs` | `prepareDerivedData()`, `getRestDuration()`, `getDurationDisplay()`, `processRest()` |
+| `module/documents/active-effect.mjs` | `prepareDerivedData()`, `getRestDuration()`, `getRestTiming()`, `getDurationDisplay()`, `processRest()` |
 | `module/documents/actor/actor.mjs` | Calls `processRest()` in `_rest`; appends the expiry line in `_displayRestResultMessage` |
 | `module/applications/active-effect-config.mjs` | `ActiveEffectConfig5e` — reuses core's template and appends the fieldset in `_renderInner()` |
 | `templates/apps/effect-duration-rests.hbs` | "Duration (Rests)" field injected into the effect config sheet |
 | `templates/actors/parts/active-effects.hbs` | Renders `effect.durationDisplay` in the effects list |
 | `dnd5e.mjs` | Registers `ActiveEffectConfig5e` as the default Active Effect config sheet |
-| `lang/en.json` | 7 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
+| `lang/en.json` | 11 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
 | `tests/actor/tests.mjs` | `actor.effectDurationRests` suite |
 
 ### Key Behaviors
 - **Rest evaluation**: both timings decrement the counter once per rest. Reaching 0 disables the effect immediately with "At Dawn"; with "At Dusk" the effect survives that rest (grace day) and is disabled by the next one, which begins at 0
 - **At Dawn / At Dusk**: `flags.dnd5e.durationRestsTiming` controls whether the effect ends as soon as the counter reaches 0 ("At Dawn") or after the following rest ("At Dusk", default)
 - **Field is emptied**: auto-disable deletes the counter and timing flags (`-=`) instead of storing 0, so the config input is blank and re-enabling does not immediately expire the effect
-- **Blank = no limit**: absent / `null` / non-numeric values are ignored; explicit `0` means "expired"
+- **Blank = no limit**: absent / `null` / blank / whitespace / non-numeric / negative values are ignored; fractional values are floored; explicit `0` means "expired"
 - **Short = long**: `result.longRest` and `result.newDay` are ignored
 - **Core durations untouched**: `seconds` / `rounds` / `turns` are not auto-disabled or announced
 - **Cancelled rests**: the tick runs after `dnd5e.preRestCompleted`, so a cancelled rest never changes effects

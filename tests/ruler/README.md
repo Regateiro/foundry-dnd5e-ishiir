@@ -108,20 +108,21 @@ Tests Ruler._removeWaypoint patch: `pop()` if `segmentElevations.length > 1`.
 | `remove_05` | `[5]` | after no-op | `[0] === 5` | Value unchanged |
 | `remove_06` | `null` | null check | no error → `true` | Null-safe |
 
-### 9. `moveToken` Patch (8 tests)
+### 9. `moveToken` Patch (9 checks)
 
-Tests Ruler.moveToken patch: `elevationDelta = cumElev × gridDist`, `rounded = ceil(elev/5)×5`.
+Exercises the production `Ruler.prototype.moveToken` patch directly (not a stub): token selection, cumulative elevation, multi-token movement, and the all-or-nothing collision check. Grid distance is 5ft.
 
-| Test | `segmentElevations` | Grid dist | Cum elev | Expected token elevation | Logic |
-|------|---------------------|-----------|----------|-------------------------|-------|
-| `move_01` | `segments=[]` | — | — | `false` (early return) | No segments → false |
-| `move_02` | `[0]` | 5 | 0 | `true` (!shouldUpdate) | No update when cum=0 |
-| `move_03` | `[2]` | 5 | 2 | `true` (shouldUpdate) | Update when cum≠0 |
-| `move_04` | `[2]` | 5 | 2 | `10` | 2×5=10, ceil(10/5)×5=10 |
-| `move_05` | `[3]` | 5 | 3 | `15` | 3×5=15, ceil(15/5)×5=15 |
-| `move_06` | `[2]` | 5 | 2 | `10` | 2×5=10, ceil(10/5)×5=10 |
-| `move_07` | `[1]` | 5 | 1 | `5` | 1×5=5, ceil(5/5)×5=5 |
-| `move_08` | `[2.4]` | 5 | 2.4 | `15` | 2.4×5=12, ceil(12/5)×5=15 |
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `move_01` | No controlled token under the ruler origin | `false` |
+| `move_02` | Zero cumulative elevation | `true` (tokens move) |
+| `move_02_no_elevation` | Zero cumulative elevation | no elevation update is issued |
+| `move_03` | Cumulative 2 grid units | `true` |
+| `move_04` | Token elevation after the move | `10` |
+| `move_05` | Two selected tokens | `true` |
+| `move_06` / `move_07` | Both tokens receive the delta | `10` each |
+| `move_08` | Collision on one selected token | `false` (whole group blocked) |
+| `move_09` | Collision blocks movement | no token is moved |
 
 ### 10. `_getSegmentLabel` (7 tests)
 
