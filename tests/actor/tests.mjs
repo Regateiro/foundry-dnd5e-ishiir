@@ -20,22 +20,27 @@ const DEFAULTS = { thp: 0, hp: 10, fp: 0, ahp: 0, maxhp: 10, tempmax: 0 };
  * @returns {Promise<object>} Test results grouped by suite.
  */
 export async function runActorTests() {
-  const character = await Actor.create({ name: "DND5E Test Character", type: "character" });
-  const npc = await Actor.create({ name: "DND5E Test NPC", type: "npc" });
+  let character;
+  let npc;
+  try {
+    character = await Actor.create({ name: "DND5E Test Character", type: "character" });
+    npc = await Actor.create({ name: "DND5E Test NPC", type: "npc" });
 
-  const results = {
-    applyDamage_character: await runTest("actor.applyDamage_character", () => test_applyDamage_character(character)),
-    applyDamage_npc: await runTest("actor.applyDamage_npc", () => test_applyDamage_npc(npc)),
-    applyTempHP_character: await runTest("actor.applyTempHP_character", () => test_applyTempHP(character)),
-    multiplierEdgeCases_character: await runTest("actor.multiplierEdgeCases_character", () => test_multiplierEdgeCases(character)),
-    multiplierEdgeCases_npc: await runTest("actor.multiplierEdgeCases_npc", () => test_multiplierEdgeCasesNPC(npc)),
-    tempmaxBoundary_exact: await runTest("actor.tempmaxBoundary_exact", () => test_tempmaxBoundaryExact(character)),
-    ahpNegative_initial: await runTest("actor.ahpNegative_initial", () => test_ahpNegativeInitial(character)),
-    threshold_zeroMaxHP: await runTest("actor.threshold_zeroMaxHP", () => test_thresholdZeroMaxHP(npc))
-  };
-
-  await Actor.deleteDocuments([character._id, npc._id]);
-  return results;
+    return {
+      applyDamage_character: await runTest("actor.applyDamage_character", () => test_applyDamage_character(character)),
+      applyDamage_npc: await runTest("actor.applyDamage_npc", () => test_applyDamage_npc(npc)),
+      applyTempHP_character: await runTest("actor.applyTempHP_character", () => test_applyTempHP(character)),
+      multiplierEdgeCases_character: await runTest("actor.multiplierEdgeCases_character", () => test_multiplierEdgeCases(character)),
+      multiplierEdgeCases_npc: await runTest("actor.multiplierEdgeCases_npc", () => test_multiplierEdgeCasesNPC(npc)),
+      tempmaxBoundary_exact: await runTest("actor.tempmaxBoundary_exact", () => test_tempmaxBoundaryExact(character)),
+      ahpNegative_initial: await runTest("actor.ahpNegative_initial", () => test_ahpNegativeInitial(character)),
+      threshold_zeroMaxHP: await runTest("actor.threshold_zeroMaxHP", () => test_thresholdZeroMaxHP(npc)),
+      effectDurationRests: await runTest("actor.effectDurationRests", () => test_effectDurationRests(character))
+    };
+  } finally {
+    const actors = [character, npc].filter(Boolean);
+    if ( actors.length ) await Actor.deleteDocuments(actors.map(actor => actor._id));
+  }
 }
 
 /* ============================================ */
@@ -471,6 +476,30 @@ const npcFortitude = [
     setup: { thp: 0, hp: 5, fp: 0 },
     damage: 5,
     expected: { thp: 0, hp: 0, fp: 0 }
+  },
+  {
+    id: "43",
+    desc: "Below-threshold HP takes damage from FP first",
+    setup: { thp: 0, hp: 3, fp: 5 },
+    damage: 2,
+    threshold: 50,
+    expected: { thp: 0, hp: 3, fp: 3 }
+  },
+  {
+    id: "44",
+    desc: "Damage reaches HP only after FP is exhausted",
+    setup: { thp: 0, hp: 3, fp: 1 },
+    damage: 3,
+    threshold: 50,
+    expected: { thp: 0, hp: 1, fp: 0 }
+  },
+  {
+    id: "45",
+    desc: "Below-threshold HP is preserved while FP absorbs damage despite a reduced max",
+    setup: { thp: 0, hp: 3, fp: 5, tempmax: -8 },
+    damage: 2,
+    threshold: 50,
+    expected: { thp: 0, hp: 3, fp: 3 }
   }
 ];
 
@@ -656,33 +685,38 @@ const npcHooks = [
  */
 async function runSuite(actor, tests) {
   const results = {};
-  const originalThreshold = await getThreshold();
+  const originalThreshold = getThreshold();
 
-  for (const test of tests) {
-    const setup = { ...DEFAULTS, ...test.setup };
+  try {
+    for (const test of tests) {
+      const setup = { ...DEFAULTS, ...test.setup };
 
-    if (test.threshold !== undefined) {
-      await setThreshold(test.threshold);
+      if ( test.threshold !== undefined ) {
+        await setThreshold(test.threshold);
+      }
+
+      await resetActor(actor, setup);
+
+      if ( test.hook ) {
+        const hookId = Hooks.on(test.hook.name, test.hook.handler);
+        try {
+          await applyTestDamage(actor, test.damage);
+        } finally {
+          Hooks.off(test.hook.name, hookId);
+        }
+      } else {
+        await applyTestDamage(actor, test.damage);
+      }
+
+      for (const [key, expectedValue] of Object.entries(test.expected)) {
+        const actualValue = getActualValue(actor, key);
+        results[`test${test.id}_${key}`] = assert(expectedValue, actualValue);
+      }
     }
-
-    await resetActor(actor, setup);
-
-    if (test.hook) {
-      const hookId = Hooks.on(test.hook.name, test.hook.handler);
-      await applyTestDamage(actor, test.damage);
-      Hooks.off(test.hook.name, hookId);
-    } else {
-      await applyTestDamage(actor, test.damage);
-    }
-
-    for (const [key, expectedValue] of Object.entries(test.expected)) {
-      const actualValue = getActualValue(actor, key);
-      results[`test${test.id}_${key}`] = assert(expectedValue, actualValue);
-    }
+    return results;
+  } finally {
+    await setThreshold(originalThreshold);
   }
-
-  await setThreshold(originalThreshold);
-  return results;
 }
 
 /**
@@ -947,6 +981,251 @@ async function test_thresholdZeroMaxHP(npc) {
 }
 
 /* ============================================ */
+/*  EFFECT DURATION IN RESTS                    */
+/* ============================================ */
+
+/**
+ * Test the rest-based effect duration (`flags.dnd5e.durationRests`).
+ *
+ * Logic: every rest decrements the counter when it is positive. A rest that begins with the
+ * counter at 0 disables the effect and clears the flag. Reaching 0 during a rest leaves the
+ * effect active until the next rest, and the rest summary names the effects disabled by that rest.
+ * @param {Actor5e} actor
+ * @returns {Promise<object>}
+ */
+async function test_effectDurationRests(actor) {
+  const results = {};
+  const effectIds = new Set();
+  const itemIds = new Set();
+  const originalCreate = ChatMessage.create;
+  const messages = [];
+
+  ChatMessage.create = async data => {
+    messages.push(data);
+    return data;
+  };
+
+  /**
+   * Create a tracked effect on the actor.
+   * @param {number|string|null|undefined} rests  Value for `flags.dnd5e.durationRests`, or undefined to omit the flag.
+   * @param {string} name
+   * @param {"dawn"|"dusk"} [timing]  Value for `flags.dnd5e.durationRestsTiming`, or undefined to omit the flag.
+   * @returns {Promise<string>} The effect id.
+   */
+  const makeEffect = async (rests, name, timing) => {
+    const dnd5e = {};
+    if ( rests !== undefined ) dnd5e.durationRests = rests;
+    if ( timing !== undefined ) dnd5e.durationRestsTiming = timing;
+    const flags = Object.keys(dnd5e).length ? { dnd5e } : {};
+    const [created] = await actor.createEmbeddedDocuments("ActiveEffect", [{
+      label: name,
+      icon: "icons/svg/aura.svg",
+      flags
+    }]);
+    effectIds.add(created.id);
+    return created.id;
+  };
+
+  const rest = () => actor.shortRest({ dialog: false, chat: false });
+  const restWithChat = () => actor.shortRest({ dialog: false, chat: true });
+  const get = id => actor.effects.get(id);
+  const getRests = id => get(id).getFlag("dnd5e", "durationRests");
+  const lastContent = () => messages[messages.length - 1]?.content ?? "";
+
+  try {
+    // Ensure a long rest has usable HP data.
+    await actor.update({ "system.attributes.hp.max": 10, "system.attributes.hp.value": 10 });
+
+    // 01-02: Short and long rests both decrement a positive counter.
+    let id = await makeEffect(3, "Rest Duration 01");
+    await rest();
+    results.short_rest_decrements = assert(2, getRests(id));
+    results.short_rest_keeps_enabled = assert(false, get(id).disabled);
+    await actor.longRest({ dialog: false, chat: false, newDay: false });
+    results.long_rest_decrements = assert(1, getRests(id));
+    results.long_rest_keeps_enabled = assert(false, get(id).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 03-05: Reaching zero keeps the effect enabled; the next rest disables and empties it.
+    id = await makeEffect(1, "Rest Duration 02");
+    await rest();
+    results.zero_value = assert(0, getRests(id));
+    results.zero_still_enabled = assert(false, get(id).disabled);
+    await rest();
+    results.zero_start_disabled = assert(true, get(id).disabled);
+    results.zero_start_flag_deleted = assert(undefined, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 06-07: An explicit zero is disabled by the next rest and cleared.
+    id = await makeEffect(0, "Rest Duration 03");
+    await rest();
+    results.explicit_zero_disabled = assert(true, get(id).disabled);
+    results.explicit_zero_flag_deleted = assert(undefined, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 08: Already disabled effects are not ticked.
+    id = await makeEffect(2, "Rest Duration 04");
+    await get(id).update({ disabled: true });
+    await rest();
+    results.disabled_effect_untouched = assert(2, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 09: Effects without the flag are ignored.
+    id = await makeEffect(undefined, "Rest Duration 05");
+    await rest();
+    results.untracked_flag_absent = assert(undefined, getRests(id));
+    results.untracked_enabled = assert(false, get(id).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 10: A null value means "no limit".
+    id = await makeEffect(null, "Rest Duration 06");
+    await rest();
+    results.null_untouched = assert(null, getRests(id));
+    results.null_enabled = assert(false, get(id).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 11: Effects transferred from an item are copied onto the actor and tick too.
+    const [item] = await actor.createEmbeddedDocuments("Item", [{
+      name: "Rest Duration Item",
+      type: "feat",
+      effects: [{
+        label: "Rest Duration 07",
+        icon: "icons/svg/aura.svg",
+        transfer: true,
+        flags: { dnd5e: { durationRests: 2 } }
+      }]
+    }]);
+    itemIds.add(item.id);
+    const transferred = actor.effects.find(e => e.name === "Rest Duration 07");
+    results.transferred_created = assert(true, !!transferred);
+    if ( transferred ) {
+      effectIds.add(transferred.id);
+      await rest();
+      results.transferred_decrements = assert(1, getRests(transferred.id));
+      effectIds.delete(transferred.id);
+    }
+    await actor.deleteEmbeddedDocuments("Item", [item.id]);
+    itemIds.delete(item.id);
+
+    // 12-13: The rest summary only lists effects disabled by that rest.
+    messages.length = 0;
+    id = await makeEffect(1, "Rest Duration 08");
+    await restWithChat();
+    results.summary_pending_not_listed = assert(false, lastContent().includes("Rest Duration 08"));
+    await restWithChat();
+    results.summary_lists_expired = assert(true, lastContent().includes("Rest Duration 08"));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 14-15: `chat: false` still disables, but posts nothing.
+    messages.length = 0;
+    id = await makeEffect(0, "Rest Duration 09");
+    await rest();
+    results.no_chat_disabled = assert(true, get(id).disabled);
+    results.no_chat_no_message = assert(0, messages.length);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 16: A cancelled rest does not tick.
+    id = await makeEffect(2, "Rest Duration 10");
+    const cancel = () => false;
+    Hooks.on("dnd5e.preRestCompleted", cancel);
+    try {
+      await rest();
+    } finally {
+      Hooks.off("dnd5e.preRestCompleted", cancel);
+    }
+    results.cancelled_rest_not_ticked = assert(2, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 17-18: Re-enabling an emptied effect leaves it without a rest limit.
+    id = await makeEffect(1, "Rest Duration 11");
+    await rest();
+    await rest();
+    await get(id).update({ disabled: false });
+    await rest();
+    results.reenabled_stays_enabled = assert(false, get(id).disabled);
+    results.reenabled_flag_absent = assert(undefined, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 19-21: Duration label handling.
+    id = await makeEffect(2, "Rest Duration 12");
+    results.display_plural = assert("2 Rests", get(id).durationDisplay);
+    await get(id).update({ "flags.dnd5e.durationRests": 1 });
+    results.display_singular = assert("1 Rest", get(id).durationDisplay);
+    await get(id).update({ "flags.dnd5e.durationRests": 0 });
+    results.display_zero = assert("0 Rests", get(id).durationDisplay);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 22-24: "At Dawn" disables the effect on the rest that takes the counter to 0.
+    id = await makeEffect(1, "Rest Duration Dawn 01", "dawn");
+    await rest();
+    results.dawn_one_disabled = assert(true, get(id).disabled);
+    results.dawn_one_flag_deleted = assert(undefined, getRests(id));
+    results.dawn_one_timing_deleted = assert(undefined, get(id).getFlag("dnd5e", "durationRestsTiming"));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 25-27: Dawn 2 → 1 (active) → 0 and disabled.
+    id = await makeEffect(2, "Rest Duration Dawn 02", "dawn");
+    await rest();
+    results.dawn_two_value = assert(1, getRests(id));
+    results.dawn_two_enabled = assert(false, get(id).disabled);
+    await rest();
+    results.dawn_two_disabled = assert(true, get(id).disabled);
+    results.dawn_two_flag_deleted = assert(undefined, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 28-30: Dawn 3 → 2 → 1 (active) → 0 and disabled.
+    id = await makeEffect(3, "Rest Duration Dawn 03", "dawn");
+    await rest();
+    results.dawn_three_first = assert(2, getRests(id));
+    await rest();
+    results.dawn_three_second = assert(1, getRests(id));
+    results.dawn_three_second_enabled = assert(false, get(id).disabled);
+    await rest();
+    results.dawn_three_disabled = assert(true, get(id).disabled);
+    results.dawn_three_flag_deleted = assert(undefined, getRests(id));
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 31-33: "At Dusk" 1 → 0 (active) → disabled by the next rest.
+    id = await makeEffect(1, "Rest Duration Dusk 01", "dusk");
+    await rest();
+    results.dusk_one_value = assert(0, getRests(id));
+    results.dusk_one_enabled = assert(false, get(id).disabled);
+    await rest();
+    results.dusk_one_disabled = assert(true, get(id).disabled);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 34: The effects list marks dawn-anchored durations.
+    id = await makeEffect(2, "Rest Duration Dawn 04", "dawn");
+    results.display_dawn = assert("2 Rests (Dawn)", get(id).durationDisplay);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    return results;
+  } finally {
+    ChatMessage.create = originalCreate;
+    const remainingEffects = [...effectIds].filter(eid => actor.effects.has(eid));
+    if ( remainingEffects.length ) await actor.deleteEmbeddedDocuments("ActiveEffect", remainingEffects);
+    const remainingItems = [...itemIds].filter(iid => actor.items.has(iid));
+    if ( remainingItems.length ) await actor.deleteEmbeddedDocuments("Item", remainingItems);
+  }
+}
+
+/* ============================================ */
 /*  HELPERS                                     */
 /* ============================================ */
 
@@ -979,6 +1258,7 @@ function getThreshold() {
 /**
  * Set the fortitude points threshold setting.
  * @param {number} threshold
+ * @returns {Promise<void>}
  */
 async function setThreshold(threshold) {
   if (threshold < 0 || threshold > 100) {

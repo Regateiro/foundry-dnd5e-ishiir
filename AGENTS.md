@@ -661,6 +661,62 @@ Cancel: same flow, no chat card.
 - **Singleton window**: `GroupCheckApplication.#instance` prevents duplicate tally windows
 - **Canvas button**: Pushed into existing `"token"` control group (avoids layer conflict)
 
+## 13. Effect Duration in Rests
+
+### Overview
+Effects can carry a custom **duration measured in rests** (`flags.dnd5e.durationRests`). Every short or long rest consumes one unit. When a rest *begins* with the counter at 0, the effect is disabled and its flag is cleared; effects that reach 0 during a rest stay active until the next rest, so "end of day" buffs remain usable. Disabled effects are reported in the standard rest summary chat message.
+
+### Data Flow
+```
+Actor5e#_rest(chat, newDay, recoverArmorMastery, longRest, ...)
+    │
+    ├─ update HP/resources, update item uses
+    │
+    ├─ ActiveEffect5e.processRest(this)
+    │     for each actor effect (skipping disabled ones):
+    │       timing = getRestTiming(effect)                 → "dawn" | "dusk"
+    │       raw = getRestDuration(effect)                  → null = no limit
+    │       raw === 0 → { disabled: true, "flags.dnd5e.-=durationRests": null, "flags.dnd5e.-=durationRestsTiming": null }
+    │       raw  > 0:
+    │         "At Dawn" and raw - 1 === 0 → disable during this same rest
+    │         otherwise                   → { "flags.dnd5e.durationRests": raw - 1 }
+    │     single updateEmbeddedDocuments("ActiveEffect", updates)
+    │     returns the names of the effects that were disabled
+    │
+    ├─ result.expiredEffects = [...]
+    ├─ _displayRestResultMessage() appends "The following effects have expired and been disabled: …"
+    └─ Hooks.callAll("dnd5e.restCompleted", actor, result)
+
+ActiveEffect5e#prepareDerivedData()
+    → durationRests   (number|null)
+    → durationDisplay (core duration · "N Rests")
+
+ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect sheet)
+    → appends templates/apps/effect-duration-rests.hbs to .tab[data-tab="duration"]
+```
+
+### Key Files
+| File | Role |
+|------|------|
+| `module/documents/active-effect.mjs` | `prepareDerivedData()`, `getRestDuration()`, `getDurationDisplay()`, `processRest()` |
+| `module/documents/actor/actor.mjs` | Calls `processRest()` in `_rest`; appends the expiry line in `_displayRestResultMessage` |
+| `module/applications/active-effect-config.mjs` | `ActiveEffectConfig5e` — reuses core's template and appends the fieldset in `_renderInner()` |
+| `templates/apps/effect-duration-rests.hbs` | "Duration (Rests)" field injected into the effect config sheet |
+| `templates/actors/parts/active-effects.hbs` | Renders `effect.durationDisplay` in the effects list |
+| `dnd5e.mjs` | Registers `ActiveEffectConfig5e` as the default Active Effect config sheet |
+| `lang/en.json` | 7 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
+| `tests/actor/tests.mjs` | `actor.effectDurationRests` suite |
+
+### Key Behaviors
+- **Rest evaluation**: both timings decrement the counter once per rest. Reaching 0 disables the effect immediately with "At Dawn"; with "At Dusk" the effect survives that rest (grace day) and is disabled by the next one, which begins at 0
+- **At Dawn / At Dusk**: `flags.dnd5e.durationRestsTiming` controls whether the effect ends as soon as the counter reaches 0 ("At Dawn") or after the following rest ("At Dusk", default)
+- **Field is emptied**: auto-disable deletes the counter and timing flags (`-=`) instead of storing 0, so the config input is blank and re-enabling does not immediately expire the effect
+- **Blank = no limit**: absent / `null` / non-numeric values are ignored; explicit `0` means "expired"
+- **Short = long**: `result.longRest` and `result.newDay` are ignored
+- **Core durations untouched**: `seconds` / `rounds` / `turns` are not auto-disabled or announced
+- **Cancelled rests**: the tick runs after `dnd5e.preRestCompleted`, so a cancelled rest never changes effects
+- **No chat**: with `chat: false` effects are still disabled; only the summary line is skipped
+
 
 ## Foundry Core Reference
 The system extends Foundry VTT's core classes (e.g., `Token`, `Actor`, `Item`). Refer to `docs/foundry.js` and `docs/commons.js` for the base implementation. **Do not import from or modify these files** — use them only for understanding the inherited behavior and API.
@@ -834,6 +890,8 @@ ing agent_browser open http://localhost:30000/join  # sessionMode fresh
 ing agent_browser select @<combobox-ref> Gamemaster
 ing agent_browser click @<join-button-ref>
 ```
+
+> **TestRunner account**: the dedicated `TestRunner` user always executes the bundled runtime suite automatically when the world finishes loading — there is no setting or manual trigger. Per-suite failures are printed to the browser console and summarized in a notification, so open the console before joining as `TestRunner`.
 
 ### 3. Verify Changes
 ```bash

@@ -1,0 +1,20 @@
+<fieldset class="effect-duration-rests">
+  <legend>{{localize "DND5E.EffectDurationRests"}}</legend>
+  <div class="form-group">
+    <label>{{localize "DND5E.EffectDurationRestsValue"}}</label>
+    <div class="form-fields">
+      <input type="number" name="flags.dnd5e.durationRests" value="{{rests}}" min="0" step="1"/>
+    </div>
+    <p class="hint">{{localize "DND5E.EffectDurationRestsHint"}}</p>
+  </div>
+  <div class="form-group">
+    <label>{{localize "DND5E.EffectDurationRestsTiming"}}</label>
+    <div class="form-fields">
+      <select name="flags.dnd5e.durationRestsTiming">
+        <option value="dawn" {{#if isDawn}}selected{{/if}}>{{localize "DND5E.EffectDurationRestsDawn"}}</option>
+        <option value="dusk" {{#if isDusk}}selected{{/if}}>{{localize "DND5E.EffectDurationRestsDusk"}}</option>
+      </select>
+    </div>
+    <p class="hint">{{localize "DND5E.EffectDurationRestsTimingHint"}}</p>
+  </div>
+</fieldset>

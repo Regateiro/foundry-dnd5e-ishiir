@@ -20,6 +20,35 @@
  */
 import { getGridDistance } from "./grid.mjs";
 
+/**
+ * Broadcast only the latest elevation state once per animation frame.
+ *
+ * The pending frame is tracked on the ruler instance itself rather than in module scope so that a
+ * stale frame (for example one scheduled against a previous ruler, or while a test swaps out
+ * `requestAnimationFrame`) can never block later broadcasts.
+ * @param {object} ruler The local ruler to synchronize.
+ */
+function queueRulerBroadcast(ruler) {
+  if ( ruler._sieg5eBroadcastFrame != null ) return;
+  ruler._sieg5eBroadcastFrame = requestAnimationFrame(() => {
+    ruler._sieg5eBroadcastFrame = null;
+
+    // The ruler may have been cleared or replaced before this frame ran. The clear() patch also
+    // cancels the pending frame; this guard covers a ruler that was swapped out by a scene change.
+    if ( (getActiveRuler() !== ruler) || !game.user.hasPermission("SHOW_RULER") ) return;
+    game.user.broadcastActivity({ ruler: ruler.toJSON() });
+  });
+}
+
+/**
+ * Cancel a pending elevation broadcast when its ruler is cleared.
+ * @param {object} ruler The ruler being cleared.
+ */
+function cancelRulerBroadcast(ruler) {
+  if ( ruler._sieg5eBroadcastFrame == null ) return;
+  cancelAnimationFrame(ruler._sieg5eBroadcastFrame);
+  ruler._sieg5eBroadcastFrame = null;
+}
 
 /**
  * Get the active ruler if it is currently measuring. Returns null otherwise.
@@ -31,7 +60,7 @@ import { getGridDistance } from "./grid.mjs";
  * WHY NEEDED: Without this guard, elevation adjustments could be applied when no ruler
  * is measuring, causing errors or silent failures. The _state === 2 check ensures we only
  * act during the "measuring" phase (not after placement or cancelation).
- * @returns {Ruler | null}
+ * @returns {object | null}
  */
 export function getActiveRuler() {
   const ruler = canvas?.controls?.ruler;
@@ -96,11 +125,8 @@ export function adjustElevation(ruler, delta) {
   ruler.ruler.clear();
   ruler._drawMeasuredPath();
 
-  // Broadcast to other connected clients
-  // This triggers the full sync flow: toJSON -> broadcastActivity -> update() on receivers
-  if (game.user.hasPermission("SHOW_RULER")) {
-    game.user.broadcastActivity({ ruler: ruler.toJSON() });
-  }
+  // Coalesce rapid wheel/key repeats; the final elevation for the frame is what peers need.
+  if ( game.user.hasPermission("SHOW_RULER") ) queueRulerBroadcast(ruler);
 }
 
 /**
@@ -315,6 +341,7 @@ export function installRulerPatches(gameCanvas) {
   const originalClear = Ruler.prototype.clear;
   if (originalClear) {
     Ruler.prototype.clear = function() {
+      cancelRulerBroadcast(this);
       this.segmentElevations = [0];
       return originalClear.call(this);
     };
@@ -596,9 +623,10 @@ export function setupRulerElevation(gameCanvas, canvasModule) {
   //    - 555 (default): max(ground, elevation) - only counts larger dimension
   // 5. Set segment.distance to the adjusted 3D distance
   // 6. Generate label with elevation info via _getSegmentLabel
-  Ruler.prototype._computeDistance = function(_force) {
+  Ruler.prototype._computeDistance = function(gridSpaces) {
+    this.segmentElevations ??= [0];
     // Get ground-only distances from grid (array of distances for each segment)
-    const distances = canvas.grid.measureDistances(this.segments, { gridSpaces: true });
+    const distances = canvas.grid.measureDistances(this.segments, { gridSpaces: gridSpaces ?? true });
     const gridDistance = getGridDistance();
     // Read diagonal rule from the grid parent (already handles hex grid override)
     const diagonalRule = gameCanvas.grid?.parent?.diagonalRule ?? "555";

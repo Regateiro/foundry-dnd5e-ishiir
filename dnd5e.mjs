@@ -126,6 +126,12 @@ Hooks.once("init", function() {
     types: ["class"]
   });
 
+  // Register the Active Effect configuration sheet, which adds the rest-based duration controls
+  DocumentSheetConfig.registerSheet(ActiveEffect, "dnd5e", applications.ActiveEffectConfig5e, {
+    makeDefault: true,
+    label: "DND5E.SheetClassEffect"
+  });
+
   // Preload Handlebars helpers & partials
   utils.registerHandlebarsHelpers();
   utils.preloadHandlebarsTemplates();
@@ -272,7 +278,57 @@ Hooks.once("i18nInit", () => utils.performPreLocalization(CONFIG.DND5E));
 /* -------------------------------------------- */
 
 /**
- * Once the entire VTT framework is initialized, check to see if we should perform a data migration
+ * Execute the bundled runtime test suite and report the results.
+ *
+ * The dedicated TestRunner account runs this automatically on every load — that account exists
+ * solely to execute the suite, so no opt-in setting is required. Failures are logged per suite to
+ * the console and summarized with a notification.
+ * @returns {Promise<void>}
+ */
+async function runSystemTests() {
+  let tests;
+  try {
+    tests = await import("./tests/tests.mjs");
+  } catch(err) {
+    ui.notifications.error(`Failed to load test suite: ${err.message}`, { localize: true });
+    console.error("[BUG-FIXES] Import error:", err);
+    return;
+  }
+
+  try {
+    const results = await tests.runAllTests();
+
+    // Collect all failures with expected/actual values
+    const allFailures = [];
+    for ( const [moduleName, moduleResult] of Object.entries(results) ) {
+      const failures = tests.collectFailures(moduleResult, moduleName);
+      allFailures.push(...failures);
+    }
+
+    // Print per-suite results for visibility
+    for ( const [moduleName, moduleResult] of Object.entries(results) ) {
+      const failures = tests.collectFailures(moduleResult, moduleName);
+      if ( failures.length > 0 ) {
+        console.error(`\n📊 ${moduleName}: ${failures.length} failure(s)`);
+        console.error(tests.formatFailures(failures));
+      }
+    }
+
+    // Overall summary notification
+    if ( allFailures.length === 0 ) {
+      ui.notifications.info("All tests passed successfully!", { localize: true });
+    } else {
+      ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the console for details.`, { localize: true });
+      console.error(`\n📊 Total: ${allFailures.length} failure(s)`);
+    }
+  } catch(err) {
+    ui.notifications.error(`Test runner error: ${err.message}`, { localize: true });
+    console.error("[BUG-FIXES] Test run failed:", err);
+  }
+}
+
+/**
+ * Once the entire VTT framework is initialized, check to see if we should perform a data migration.
  */
 Hooks.once("ready", async function() {
   if ( game.dnd5e.isV10 ) {
@@ -281,47 +337,11 @@ Hooks.once("ready", async function() {
 
     // Apply custom compendium styles to the SRD rules compendium.
     const rules = game.packs.get("dnd5e.rules");
-    rules.apps = [new applications.journal.SRDCompendium(rules)];
-
-    // If the user name is "TestRunner", import and run all tests.
-    if ( game.user.name === "TestRunner" ) {
-      import("./tests/tests.mjs").then(async tests => {
-        try {
-          const results = await tests.runAllTests();
-          // Collect all failures with expected/actual values
-          const allFailures = [];
-          for (const [moduleName, moduleResult] of Object.entries(results)) {
-            const failures = tests.collectFailures(moduleResult, moduleName);
-            allFailures.push(...failures);
-          }
-
-          // Print per-suite results for visibility
-          for (const [moduleName, moduleResult] of Object.entries(results)) {
-            const failures = tests.collectFailures(moduleResult, moduleName);
-            if ( failures.length > 0 ) {
-              console.log(`\n📊 ${moduleName}: ${failures.length} failure(s)`);
-              console.log(tests.formatFailures(failures));
-            }
-          }
-
-          // Overall summary notification
-          if ( allFailures.length === 0 ) {
-            ui.notifications.info("All tests passed successfully!", {localize: true});
-            console.log("\n✅ All tests passed!");
-          } else {
-            ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the console for details.`, {localize: true});
-            console.log(`\n📊 Total: ${allFailures.length} failure(s)`);
-          }
-        } catch(err) {
-          ui.notifications.error(`Test runner error: ${err.message}`, { localize: true });
-          console.error("[BUG-FIXES] Test run failed:", err);
-        }
-      }).catch(err => {
-        ui.notifications.error(`Failed to load test suite: ${err.message}`, { localize: true });
-        console.error("[BUG-FIXES] Import error:", err);
-      });
-    }
+    if ( rules ) rules.apps = [new applications.journal.SRDCompendium(rules)];
   }
+
+  // The TestRunner account always runs the bundled test suite.
+  if ( game.user.name === "TestRunner" ) await runSystemTests();
 
   // Wait to register hotbar drop hook on ready so that modules could register earlier if they want to
   Hooks.on("hotbarDrop", (_bar, data, slot) => {

@@ -1,7 +1,9 @@
 # Tests — Sieg5e Runtime Test Suite
 
 This document maps every logic case covered by each runtime test, organized by module.
-Tests run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`.
+Tests run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`. To run automatically on
+startup, enable **Run system tests on next load** in client settings for the `TestRunner` user; the
+one-shot setting resets after starting the suite.
 
 ---
 
@@ -103,6 +105,9 @@ Tests the `Actor5e.applyDamage()` method for both **Character** and **NPC** type
 | `10` | Damage equal to HP triggers FP threshold → FP absorbs remainder |
 | `11` | Vulnerability multiplier causing damage that hits the threshold exactly |
 | `39` | HP at threshold, FP already zero → more damage goes below threshold (to 0) |
+| `43` | HP forced below threshold with FP remaining → damage reduces FP first, HP unchanged |
+| `44` | Damage exceeds remaining FP below threshold → FP reaches zero before HP is reduced |
+| `45` | A reduced maximum does not drop below-threshold HP while FP absorbs the damage |
 
 ### 1J. NPC Tests — Thresholds
 
@@ -344,6 +349,8 @@ Tests the ruler elevation feature in `module/canvas/ruler-elevation.mjs`.
 | `invoke_neg_cumDelta/dist` | Negative elevation: abs() used for distance, signed value tracked in cumDelta |
 | `invoke_last_*` | Last flag set correctly on each segment position |
 | `invoke_text_set` | Text field populated by patched _getSegmentLabel |
+| `invoke_grid_spaces_false` | Shift/raw-distance flag is passed through to `measureDistances` |
+| `invoke_missing_elevations_*` | Missing `segmentElevations` defaults to flat distances without throwing |
 
 ---
 
@@ -501,6 +508,14 @@ Additional tests covering previously untested logic paths in the ruler elevation
 |---------|-------------------|
 | `state_0_inactive/state_1_inactive/state_2_active/state_3_inactive` | getActiveRuler returns null for states 0, 1, 3; non-null only for state 2 (MEASURING) |
 
+### 5K. Ruler Broadcast Coalescing
+
+| Test ID | Logic Case Covered |
+|---------|-------------------|
+| `one_frame_queued` | Multiple adjustments in one frame queue only one broadcast |
+| `one_broadcast_with_latest_value` | The single broadcast includes the latest elevation value |
+| `clear_cancels_pending_frame/clear_does_not_broadcast_stale_state` | Clearing the ruler cancels pending updates before the end broadcast |
+
 ## 6. Extended Infrastructure Tests (`tests/extended-tests.mjs`)
 
 Tests for test infrastructure edge cases.
@@ -576,10 +591,10 @@ These logic paths have not been tested. They represent edge cases outside normal
 | Category | Tests Written | Logic Cases Covered |
 |----------|--------------|---------------------|
 | Actor (Character) | ~42 assertions across 15 test cases | Damage, healing, multipliers, armor, hooks |
-| Actor (NPC) | ~60 assertions across 17 test cases | Damage, healing, FP, thresholds, armor, hooks |
+| Actor (NPC) | ~120 assertions across 36 declarative cases | Damage, healing, FP (including forced below-threshold cases), thresholds, armor, hooks |
 | **Extended Actor Tests** | ~42 assertions across 13 test cases | applyTempHP, multiplier edge cases, tempmax boundary, AHP negative, threshold with max=0 |
 | Ruler Elevation | ~250+ individual assertion checks | All core functions, all diagonal rules, patches, keybindings, mouse wheel |
-| **Extended Ruler Tests** | ~70 assertions across 19 test cases | Permission guards, hex chain, double-patch guard, edge cases for grid distance/labels/states |
+| **Extended Ruler Tests** | ~75 assertions across 20 test cases | Permission guards, hex chain, broadcast coalescing, double-patch guard, and edge cases |
 | End-to-End | 10 scenarios | Common user workflows |
 | **Extended Infrastructure Tests** | ~24 assertions across 8 test cases | assert/assertApprox helpers, collectFailures deep nesting, formatFailures empty input |
 

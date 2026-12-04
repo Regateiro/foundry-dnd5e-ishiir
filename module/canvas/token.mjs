@@ -124,7 +124,8 @@ export default class Token5e extends Token {
     // Uses static Map to track movement timestamps; defaults to 0 if not yet moved
     const tokenAMovedTime = Token5e.lastMoved.get(tokenA.document.id) ?? 0;
     const tokenBMovedTime = Token5e.lastMoved.get(tokenB.document.id) ?? 0;
-    return tokenAMovedTime - tokenBMovedTime;
+    return (tokenAMovedTime - tokenBMovedTime)
+      || ((tokenA.document.sort ?? 0) - (tokenB.document.sort ?? 0));
   }
 
   /* -------------------------------------------- */

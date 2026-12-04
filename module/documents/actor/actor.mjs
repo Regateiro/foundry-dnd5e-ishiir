@@ -1,5 +1,6 @@
 import Proficiency from "./proficiency.mjs";
 import * as Trait from "./trait.mjs";
+import ActiveEffect5e from "../active-effect.mjs";
 import ScaleValueAdvancement from "../advancement/scale-value.mjs";
 import { SystemDocumentMixin } from "../mixin.mjs";
 import { d20Roll } from "../../dice/dice.mjs";
@@ -984,7 +985,10 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     // Apply damage to HP up to the FP threshold
     const tmpMax = parseInt(hp.tempmax) || 0;
     const oldHP = hp.value;
-    const upperHP = Math.clamped(oldHP - damage, hpThreshold, Math.max(0, hp.max + tmpMax));
+    const protectBelowThresholdHP = (oldHP < hpThreshold) && (amount > 0);
+    const upperHP = protectBelowThresholdHP
+      ? oldHP
+      : Math.clamped(oldHP - damage, Math.min(hpThreshold, oldHP), Math.max(0, hp.max + tmpMax));
     // Update the amount of damage left to apply after HP is deducted
     damage -= (oldHP - upperHP);
 
@@ -996,7 +1000,9 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     damage -= (oldFP - newFP);
 
     // Apply damage to HP below the FP threshold
-    const newHP = Math.clamped(upperHP - damage, 0, Math.max(0, hp.max + tmpMax));
+    const newHP = (protectBelowThresholdHP && damage === 0)
+      ? oldHP
+      : Math.clamped(upperHP - damage, 0, Math.max(0, hp.max + tmpMax));
     const deltaHP = newHP - oldHP;
     // Update the amount of damage left to apply after HP is deducted
     // (irrelevant at this point since HP is the last to be deducted)
@@ -1951,6 +1957,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    * @property {boolean} longRest             Whether the rest type was a long rest.
    * @property {boolean} newDay               Whether a new day occurred during the rest.
    * @property {boolean} recoverArmorMastery  Should armor mastery temporary hit points be recovered?
+   * @property {string[]} [expiredEffects]     Names of effects disabled by this rest due to a rest-based duration.
    * @property {Roll[]} rolls                 Any rolls that occurred during the rest process, not including hit dice.
    */
 
@@ -2097,6 +2104,9 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     await this.update(result.updateData, { isRest: true });
     await this.updateEmbeddedDocuments("Item", result.updateItems, { isRest: true });
 
+    // Consume one rest from any effect with a rest-based duration, disabling those that ran out
+    result.expiredEffects = await ActiveEffect5e.processRest(this);
+
     // Display a Chat Message summarizing the rest effects
     if ( chat ) await this._displayRestResultMessage(result, longRest);
 
@@ -2171,6 +2181,14 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
         armorRecovered: dam,
         armorCost: dam * multiplier
       })}`;
+    }
+
+    // Announce effects whose rest-based duration ran out and were disabled by this rest
+    if ( result.expiredEffects?.length ) {
+      const names = result.expiredEffects
+        .map(name => `<strong>${Handlebars.escapeExpression(name)}</strong>`)
+        .join(", ");
+      message += `<br/>${game.i18n.format("DND5E.EffectDurationExpiredRest", { effects: names })}`;
     }
 
     // Create a chat message

@@ -78,7 +78,37 @@
 | 40 | `applyDamage_npc` | Threshold at 50% – HP stops at 5, FP absorbs remainder and is depleted. |
 | 41 | `applyDamage_npc` | Threshold at 50% with more damage, HP goes below threshold after FP depleted – HP becomes zero. |
 | 42 | `applyDamage_npc` | Armor + THP + HP + FP + tempmax healing ceiling – armor and FP unchanged, HP reaches max + tempmax. |
+| 43 | `applyDamage_npc` | HP forced below threshold with FP remaining – damage reduces FP first, HP unchanged. |
+| 44 | `applyDamage_npc` | Damage exceeds remaining FP below threshold – FP reaches zero before HP is reduced. |
+| 45 | `applyDamage_npc` | Below-threshold HP is preserved while FP absorbs damage despite a reduced max. |
 
 ---
 
 These tests exercise the full behaviour of `Actor.applyDamage` for both character and NPC actors, including edge cases such as zero damage, healing, fractional amounts, multipliers, threshold adjustments, and armor hit point interactions.
+
+---
+
+## Effect Duration in Rests (`effectDurationRests`)
+
+| # | Scenario | Expected |
+|---|----------|----------|
+| 01 | Short rest with `durationRests: 3` | Counter becomes 2, effect stays enabled. |
+| 02 | Long rest after the short rest | Counter becomes 1 (long rests behave like short rests). |
+| 03 | Rest that takes the counter from 1 to 0 | Counter is 0, effect is **still enabled**. |
+| 04 | Next rest, starting at 0 | Effect is disabled and `flags.dnd5e.durationRests` is deleted. |
+| 05 | Rest on an already-disabled effect | Counter is untouched. |
+| 06 | Effect without `durationRests` | Untouched and still enabled. |
+| 07 | `durationRests: null` | Treated as "no limit"; untouched. |
+| 08 | Effect transferred from an item | Copied effect on the actor decrements normally. |
+| 09 | Rest at 0, rest summary enabled | Counter is 0 before the rest; summary lists the disabled effect. |
+| 10 | Rest that only reaches 0 | Summary does **not** list the effect yet. |
+| 11 | `chat: false` on a rest that disables | Effect is still disabled, no chat message is created. |
+| 12 | `dnd5e.preRestCompleted` returns `false` | Counter is not ticked. |
+| 13 | Re-enabling an auto-disabled effect | No rest limit remains (flag was deleted), so it stays enabled. |
+| 14 | Effect list duration label | `2 Rests`, `1 Rest`, `0 Rests` for the matching counter values. |
+| 15 | "At Dawn", `durationRests: 1` | The rest takes the counter to 0 and disables the effect immediately. |
+| 16 | "At Dawn", `durationRests: 2` | 2 → 1 (active) → 0 and disabled. |
+| 17 | "At Dawn", `durationRests: 3` | 3 → 2 → 1 (active) → 0 and disabled. |
+| 18 | Explicit "At Dusk", `durationRests: 1` | 1 → 0 (active) → disabled by the next rest. |
+| 19 | Effect list label with "At Dawn" | `2 Rests (Dawn)`. |
+

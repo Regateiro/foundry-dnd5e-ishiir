@@ -314,7 +314,7 @@ Tests the full `adjustElevation` → `_computeDistance` chain via actual functio
 | `chain_desc_dist` | -1 → elev=2×5=10ft, 555: max(5,10)=10 | `10` | 555 formula: elev > ground |
 | `chain_desc_cumDelta` | -1 → cumDelta = 2×5 = 10 | `10` | Cumulative delta reset |
 
-### 19. `computeDistanceInvocation` (15 tests)
+### 19. `computeDistanceInvocation` (18 tests)
 
 Tests `_computeDistance` replacement — actually invokes the patched method. Verifies `segmentElevations` array consumption, EUCL formula, negative elevation abs, last flag, text field.
 
@@ -338,6 +338,20 @@ Tests `_computeDistance` replacement — actually invokes the patched method. Ve
 | `invoke_last_1` | Second segment → last = false | `false` | Last flag: i !== last |
 | `invoke_last_2` | Third segment → last = true | `true` | Last flag: i === last |
 | `invoke_text_set` | text field is non-empty string | `true` | Label populated |
+| `invoke_grid_spaces_false` | Raw-distance flag reaches measureDistances | `false` | Shift mode preserved |
+| `invoke_missing_elevations_initialized/default/distance` | Missing array defaults to flat distances | `[0]` / `0` / `10` | Old or fresh rulers do not throw |
+
+---
+
+### 20. `broadcastCoalescing` (5 assertions)
+
+| Test | Description | Expected | Logic |
+| ------ | ------------- | ---------- | ------- |
+| `one_frame_queued` | Two adjustments in one frame queue one callback | `1` | Coalesced requestAnimationFrame |
+| `one_broadcast_with_latest_value` | Broadcast contains the latest segment elevation | `2` | Latest state wins |
+| `one_broadcast_count` | Only one activity message is sent for the frame | `1` | Reduced socket traffic |
+| `clear_cancels_pending_frame` | Clear cancels a queued frame | `0` | No stale activity after end |
+| `clear_does_not_broadcast_stale_state` | Clearing emits no delayed elevation state | `1` message | End event remains authoritative |
 
 ---
 
@@ -373,7 +387,8 @@ Results structure:
     "computeDistanceFields": {...},
     "diagonalRuleFlow": {...},
     "adjustElevationChain": {...},
-    "computeDistanceInvocation": {...}
+    "computeDistanceInvocation": {...},
+    "broadcastCoalescing": {...}
   },
   "e2e": {
     "measurePathWithElevation": {...},

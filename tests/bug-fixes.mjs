@@ -6,11 +6,8 @@
  * Each item references its TODO number for traceability.
  */
 
-// No runtime modules needed — all bug-fix tests use source inspection or pure math.
-// The existing ruler/tests.mjs and actor/tests.mjs already cover compute3DDistance,
-// adjustElevation, group-check manager behavior at runtime inside Foundry.
-
-// Import shared test utilities (runTest for [TEST] logging, runBugFixTests uses safeTest internally)
+// Import shared test utilities and the token sorting comparator regression target.
+import Token5e from "../module/canvas/token.mjs";
 import { assert } from "./shared.mjs";
 
 /* -------------------------------------------- */
@@ -115,8 +112,38 @@ export async function runBugFixTests() {
   // ── COSMETIC/SUGGESTIONS (info only) ────────
   results["#28_mathClamped_false_positive"] = await safeTest("#28", test_todo_28);
   results["#29_vehicle_hpClamped_false_positive"] = await safeTest("#29", test_todo_29);
+  results.token_sort_tiebreak = await safeTest("token-sort", test_token_sort_tiebreak);
 
   return results;
+}
+
+/**
+ * Test TokenDocument.sort as a tiebreaker without changing Sieg5e's higher-priority ordering.
+ * @returns {object} Test results
+ */
+function test_token_sort_tiebreak() {
+  const tokenA = {
+    document: {id: "sort-test-a", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 10}
+  };
+  const tokenB = {
+    document: {id: "sort-test-b", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 5}
+  };
+  Token5e.lastMoved.delete(tokenA.document.id);
+  Token5e.lastMoved.delete(tokenB.document.id);
+  try {
+    const sortTiebreak = Token5e.sortTokens(tokenA, tokenB);
+    Token5e.lastMoved.set(tokenA.document.id, 2);
+    Token5e.lastMoved.set(tokenB.document.id, 1);
+    const recentMovementPrecedesSort = Token5e.sortTokens({...tokenA, document: {...tokenA.document, sort: 0}},
+      {...tokenB, document: {...tokenB.document, sort: 10}});
+    return {
+      documentSortUsedAfterCustomCriteriaTie: assert(5, sortTiebreak),
+      recentMovementKeepsPriority: assert(1, recentMovementPrecedesSort)
+    };
+  } finally {
+    Token5e.lastMoved.delete(tokenA.document.id);
+    Token5e.lastMoved.delete(tokenB.document.id);
+  }
 }
 
 /* ============================================ */

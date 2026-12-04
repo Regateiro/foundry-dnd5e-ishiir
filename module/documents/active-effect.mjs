@@ -12,6 +12,16 @@ export default class ActiveEffect5e extends ActiveEffect {
   /* --------------------------------------------- */
 
   /** @inheritdoc */
+  prepareDerivedData() {
+    super.prepareDerivedData();
+    this.durationRests = ActiveEffect5e.getRestDuration(this);
+    this.durationRestsTiming = ActiveEffect5e.getRestTiming(this);
+    this.durationDisplay = ActiveEffect5e.getDurationDisplay(this);
+  }
+
+  /* --------------------------------------------- */
+
+  /** @inheritdoc */
   apply(actor, change) {
     if ( this.isSuppressed ) return null;
     if ( change.key.startsWith("flags.dnd5e.") ) change = this._prepareFlagChange(actor, change);
@@ -110,6 +120,130 @@ export default class ActiveEffect5e extends ActiveEffect {
     }
     if ( !item ) return;
     this.isSuppressed = item.areEffectsSuppressed;
+  }
+
+  /* --------------------------------------------- */
+  /*  Rest-Based Duration                         */
+  /* --------------------------------------------- */
+
+  /**
+   * Read the configured rest-based duration from an effect's flags.
+   *
+   * PURPOSE: Allow an effect to last a number of rests before being disabled. The value is stored
+   * in `flags.dnd5e.durationRests` so no document schema change or migration is required.
+   *
+   * WHY NEEDED: Core effect durations (seconds/rounds/turns) are tied to world time and combat, not
+   * to rests. This provides a rest-based lifetime for effects that should expire as the party rests.
+   * @param {ActiveEffect5e} effect  The effect to read.
+   * @returns {number|null}          Rests remaining, or `null` when the effect has no rest limit.
+   */
+  static getRestDuration(effect) {
+    const raw = effect.flags?.dnd5e?.durationRests;
+    if ( (raw === undefined) || (raw === null) || (raw === "") ) return null;
+    const value = Number(raw);
+    if ( !Number.isFinite(value) ) return null;
+    return Math.max(0, value);
+  }
+
+  /* --------------------------------------------- */
+
+  /**
+   * Read when the rest-based duration starts counting.
+   * @param {ActiveEffect5e} effect  The effect to read.
+   * @returns {"dawn"|"dusk"}        `"dawn"` when the effect ends as soon as the counter reaches 0.
+   */
+  static getRestTiming(effect) {
+    return effect.flags?.dnd5e?.durationRestsTiming === "dawn" ? "dawn" : "dusk";
+  }
+
+  /* --------------------------------------------- */
+
+  /**
+   * Build the duration label shown in the effects list.
+   * @param {ActiveEffect5e} effect  The effect to describe.
+   * @returns {string}               A label combining the core duration and the rest duration.
+   */
+  static getDurationDisplay(effect) {
+    const rests = ActiveEffect5e.getRestDuration(effect);
+    const parts = [];
+    if ( effect.duration?.label && (effect.duration.type !== "none") ) parts.push(effect.duration.label);
+    if ( rests !== null ) {
+      const key = rests === 1 ? "DND5E.EffectDurationRestsLabelOne" : "DND5E.EffectDurationRestsLabel";
+      let label = game.i18n.format(key, { count: rests });
+      if ( ActiveEffect5e.getRestTiming(effect) === "dawn" ) {
+        label += ` (${game.i18n.localize("DND5E.EffectDurationRestsDawnShort")})`;
+      }
+      parts.push(label);
+    }
+    if ( !parts.length ) parts.push(effect.duration?.label ?? "");
+    return parts.join(" · ");
+  }
+
+  /* --------------------------------------------- */
+
+  /**
+   * Consume one rest of duration from every tracked effect on an actor.
+   *
+   * PURPOSE: Tick the custom rest-based duration of each effect after a short or long rest.
+   * The counter is decremented once per rest. When it reaches 0, a dawn-anchored effect is disabled
+   * by that same rest, while a dusk-anchored effect survives it for a grace day and is disabled by
+   * the next rest (which begins at 0).
+   *
+   * WHY NEEDED: Effects that "end this day" should keep applying until the next rest, while effects
+   * applied at dawn should not remain active for the day after their counter reaches 0.
+   * @param {Actor5e} actor  The actor that completed a rest.
+   * @returns {Promise<string[]>} The names of the effects that were disabled.
+   */
+  static async processRest(actor) {
+    const updates = [];
+    const expired = [];
+
+    /**
+     * Queue the update that disables an effect and empties its fields.
+     * @param {ActiveEffect5e} effect  The effect to disable.
+     */
+    const disable = effect => {
+      // The fields are emptied rather than stored as 0: the config input renders blank, and an
+      // effect that is re-enabled later does not immediately expire again. The timing marker is
+      // cleared together with the counter so no stale anchor remains on the disabled effect.
+      updates.push({
+        _id: effect.id,
+        "flags.dnd5e.-=durationRests": null,
+        "flags.dnd5e.-=durationRestsTiming": null,
+        disabled: true
+      });
+      expired.push(effect.name);
+    };
+
+    for ( const effect of actor.effects ) {
+      if ( effect.disabled ) continue;
+      const timing = ActiveEffect5e.getRestTiming(effect);
+      const raw = ActiveEffect5e.getRestDuration(effect);
+      if ( raw === null ) continue;
+
+      // The counter was already spent before this rest (a dusk grace tick, or a manual 0).
+      if ( raw === 0 ) {
+        disable(effect);
+        continue;
+      }
+
+      const nextRaw = raw - 1;
+      // At Dawn the counter reaching 0 ends the effect immediately. At Dusk the effect survives
+      // that rest and is disabled by the next one, when the counter is already 0.
+      if ( (timing === "dawn") && (nextRaw === 0) ) {
+        disable(effect);
+        continue;
+      }
+
+      updates.push({
+        _id: effect.id,
+        "flags.dnd5e.durationRests": nextRaw
+      });
+    }
+
+    if ( !updates.length ) return expired;
+    await actor.updateEmbeddedDocuments("ActiveEffect", updates, { dnd5eRestTick: true });
+    return expired;
   }
 
   /* --------------------------------------------- */

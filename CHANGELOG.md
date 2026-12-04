@@ -5,6 +5,15 @@ All notable changes to the Sieg5e system (forked from Foundry VTT D&D5e) are doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Effects can now define a **Duration (Rests)** in their Duration tab (`flags.dnd5e.durationRests`)
+  - Every short or long rest consumes one rest; long rests behave exactly like short rests
+  - An effect that reaches 0 during a rest stays active until the next rest; when a rest begins with the counter at 0 the effect is disabled and the field is emptied
+  - The rest summary chat message lists the effects disabled by that rest
+  - An **Effect Applied** selector adds "At Dawn" / "At Dusk" anchoring: "At Dawn" disables the effect at the rest that takes the counter to 0, while "At Dusk" keeps it active for a grace day and disables it at the next rest
+
 ## [2.4.31] - 2026-08-11
 
 ### Added

@@ -54,6 +54,7 @@ export async function runRulerElevationTests() {
     adjustElevationChainHex: await runTest("ruler.adjustElevationChainHex", test_adjustElevationChainHex),
     computeDistanceInvocation: await runTest("ruler.computeDistanceInvocation", test_computeDistanceInvocation),
     broadcastPermission: await runTest("ruler.broadcastPermission", () => withMocks(m => test_broadcastPermission(m))),
+    broadcastCoalescing: await runTest("ruler.broadcastCoalescing", () => withMocks(m => test_broadcastCoalescing(m))),
     hexGridFullChain: await runTest("ruler.hexGridFullChain", () => withMocks(m => test_hexGridFullChain(m))),
     doublePatchGuard: await runTest("ruler.doublePatchGuard", () => withMocks(m => test_doublePatchGuard(m))),
     wheelNoActiveRuler: await runTest("ruler.wheelNoActiveRuler", () => withMocks(m => test_wheelNoActiveRuler(m))),
@@ -85,6 +86,7 @@ export async function runRulerElevationTests() {
  */
 async function test_broadcastPermission(m) {
   const results = {};
+  m.setGame({ user: { hasPermission: () => false } });
 
   // AdjustElevation still adjusts local state regardless of permission guard
   const ruler1 = _createMockRuler();
@@ -100,6 +102,82 @@ async function test_broadcastPermission(m) {
   const ruler3 = _createMockRuler({ segments: [{ distance: 5 }, { distance: 10 }] });
   RulerElevation.adjustElevation(ruler3, 1);
   results.segments_preserved = assert(2, ruler3.segments.length);
+
+  return results;
+}
+
+/**
+ * Test that rapid elevation adjustments send only the latest state per frame, and clearing cancels it.
+ * @param {MockManager} m Mock manager instance
+ * @returns {Promise<object>} Test results
+ */
+async function test_broadcastCoalescing(m) {
+  const results = {};
+  const originalRequest = globalThis.requestAnimationFrame;
+  const originalCancel = globalThis.cancelAnimationFrame;
+  const frames = new Map();
+  const broadcasts = [];
+  let nextFrame = 0;
+
+  globalThis.requestAnimationFrame = callback => {
+    const id = ++nextFrame;
+    frames.set(id, callback);
+    return id;
+  };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+
+  // `globalThis.game` is shadowed by the core script's `let game` lexical binding, so replacing the
+  // global does not affect system modules. Patch the real user's methods instead.
+  const user = game.user;
+  const originalHasPermission = user.hasPermission;
+  const originalBroadcast = user.broadcastActivity;
+  user.hasPermission = () => true;
+  user.broadcastActivity = data => broadcasts.push(data);
+
+  try {
+    const ruler = {
+      segments: [{}],
+      segmentElevations: [0],
+      _state: 2,
+      waypoints: [],
+      name: "Ruler.test",
+      _computeDistance() {},
+      ruler: { clear() {} },
+      labels: { removeChildren: () => [] },
+      _drawMeasuredPath() {},
+      toJSON() { return { segmentElevations: [...this.segmentElevations] }; }
+    };
+    Object.setPrototypeOf(ruler, Ruler.prototype);
+    m.setCanvas({
+      app: { view: { addEventListener() {} } },
+      controls: { ruler },
+      grid: { clearHighlightLayer() {} }
+    });
+    RulerElevation.installRulerPatches(globalThis.canvas);
+
+    RulerElevation.adjustElevation(ruler, 1);
+    RulerElevation.adjustElevation(ruler, 1);
+    results.one_frame_queued = assert(1, frames.size);
+    const [frameId, callback] = frames.entries().next().value;
+    frames.delete(frameId);
+    callback();
+    results.coalescing_guard_active = assert(true, RulerElevation.getActiveRuler() === ruler);
+    results.coalescing_guard_permission = assert(true, game.user.hasPermission("SHOW_RULER"));
+    results.one_broadcast_with_latest_value = assert(2, broadcasts[0]?.ruler?.segmentElevations?.[0]);
+    results.one_broadcast_count = assert(1, broadcasts.length);
+
+    RulerElevation.adjustElevation(ruler, 1);
+    ruler.clear();
+    results.clear_cancels_pending_frame = assert(0, frames.size);
+    results.clear_does_not_broadcast_stale_state = assert(1, broadcasts.length);
+  } finally {
+    user.hasPermission = originalHasPermission;
+    user.broadcastActivity = originalBroadcast;
+    if ( originalRequest ) globalThis.requestAnimationFrame = originalRequest;
+    else delete globalThis.requestAnimationFrame;
+    if ( originalCancel ) globalThis.cancelAnimationFrame = originalCancel;
+    else delete globalThis.cancelAnimationFrame;
+  }
 
   return results;
 }
@@ -286,10 +364,10 @@ async function test_setupRulerElevationUndefinedMeasure(m) {
 
 /**
  * Test getGridDistance when grid.distance is negative, zero, or missing.
- * @param {MockManager} m Mock manager instance
+ * @param {MockManager} _m Mock manager instance (unused)
  * @returns {Promise<object>} Test results
  */
-async function test_negativeZeroGridDistance(m) {
+async function test_negativeZeroGridDistance(_m) {
   const results = {};
 
   // Test: Negative grid distance → returns the negative value (shouldn't happen in practice)
@@ -467,7 +545,7 @@ function createMockRuler(elevations = [0], distances = [5]) {
     segments,
     segmentElevations: [...elevations],
     _state: 2, // MEASURING state
-    _computeDistance: function(force) {
+    _computeDistance: function(_force) {
       // Simulate 3D distance calculation
       for (let i = 0; i < this.segments.length; i++) {
         const elev = this.segmentElevations[i] || 0;
@@ -1083,14 +1161,14 @@ async function test_setupRulerElevation() {
 
   // Create mock canvasModule
   const mockCanvasModule = {
-    measureDistances: function(segments, options) {
+    measureDistances: function(segments, _options) {
       return segments.map(s => s.distance);
     }
   };
 
   // Mock game.settings
   const mockSettings = {
-    get: function(namespace, key) {
+    get: function(_namespace, _key) {
       return "5105"; // Default diagonal rule
     },
     set: async function() {}
@@ -2091,13 +2169,18 @@ async function test_computeDistanceInvocation() {
   };
   globalThis.game = { settings: mockSettings, user: { hasPermission: () => false } };
 
+  let measuredGridSpaces = null;
+  const measureDistances = (segments, options={}) => {
+    measuredGridSpaces = options.gridSpaces;
+    return segments.map(() => 10);
+  };
   const mockCanvas = {
     _sieg5eRulerPatched: false,
     app: { view: { addEventListener: () => {} } },
     grid: {
       type: 0, distance: 5,
       parent: { diagonalRule: "EUCL" },
-      measureDistances: segments => segments.map(() => 10)
+      measureDistances
     },
     scene: { grid: { distance: 5, units: "ft" } },
     controls: {
@@ -2119,7 +2202,7 @@ async function test_computeDistanceInvocation() {
   Object.setPrototypeOf(mockCanvas.controls.ruler, Ruler.prototype);
   globalThis.canvas = mockCanvas;
 
-  RulerElevation.setupRulerElevation(mockCanvas, { measureDistances: s => s.map(() => 10) });
+  RulerElevation.setupRulerElevation(mockCanvas, { measureDistances });
 
   // Force diagonal rule after setup (game.settings mock isn't applied in Foundry runtime)
   mockCanvas.grid.parent.diagonalRule = "EUCL";
@@ -2171,6 +2254,17 @@ async function test_computeDistanceInvocation() {
 
   // Test 07: Text field set by _getSegmentLabel (patched)
   results.invoke_text_set = assert(true, typeof ruler.segments[0].text === "string" && ruler.segments[0].text.length > 0);
+
+  // Test 08: Core's raw-distance flag is passed through unchanged
+  Ruler.prototype._computeDistance.call(ruler, false);
+  results.invoke_grid_spaces_false = assert(false, measuredGridSpaces);
+
+  // Test 09: A fresh/older ruler without elevation data defaults to flat measurement
+  delete ruler.segmentElevations;
+  Ruler.prototype._computeDistance.call(ruler, true);
+  results.invoke_missing_elevations_initialized = assert(true, Array.isArray(ruler.segmentElevations));
+  results.invoke_missing_elevations_default = assert(0, ruler.segmentElevations[0]);
+  results.invoke_missing_elevations_distance = assert(10, ruler.segments[0].distance);
 
   // Restore
   Ruler.prototype._computeDistance = origComputeDistance;

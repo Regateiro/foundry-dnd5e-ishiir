@@ -122,7 +122,7 @@ export class GroupCheckManager {
     }
     const sum = entries.reduce((acc, r) => acc + r.total, 0);
     const average = Math.floor(sum / count);
-    const skillLabel = game.i18n.localize(CONFIG.DND5E.skills[GroupCheckManager.activeCheck.skill].label);
+    const skillLabel = GroupCheckManager.getSkillLabel();
     const content = await renderTemplate("systems/dnd5e/templates/group-check/result-card.hbs", {
       skillLabel,
       entries: entries.map(e => ({ name: e.name, total: e.total })),
