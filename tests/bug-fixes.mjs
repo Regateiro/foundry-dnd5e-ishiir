@@ -13,9 +13,28 @@ import { assert } from "./shared.mjs";
 /* -------------------------------------------- */
 
 /**
- * Read the compiled bundle (dnd5e-compiled.mjs) which contains all module code inlined.
- * This is the authoritative source for source-inspection tests — it's always present
- * after `make install` (unlike individual module/ source files).
+ * Cached contents of the compiled bundle, once resolved.
+ * @type {string|null}
+ */
+let bundledSourceCache = null;
+
+/**
+ * Is the provided content the source entry point (which still imports `./module/...`) rather than
+ * the compiled bundle?
+ * @param {string} content  File contents.
+ * @returns {boolean}
+ */
+function isSourceEntry(content) {
+  return content.includes('import DND5E from "./module/config.mjs"');
+}
+
+/**
+ * Read the bundled system code which contains all module code inlined.
+ *
+ * The build keeps the bundle as `dnd5e-compiled.mjs`. A release install ships that same bundle
+ * renamed to `dnd5e.mjs` (the release workflow moves it) and omits the `module/` sources, so the
+ * reader must accept either location. The result is cached because every test group reads the
+ * same bundle.
  *
  * Falls back to individual module files for development setups that use source entry points.
  *
@@ -23,33 +42,50 @@ import { assert } from "./shared.mjs";
  * @returns {Promise<string|null>}  The file content, or null if unavailable.
  */
 async function readBundledSource(modulePath) {
-  const fs = globalThis.fs;
+  if ( bundledSourceCache ) return bundledSourceCache;
 
-  // Primary: read the compiled bundle (always present after npm run build)
-  if (fs) {
+  const fs = globalThis.fs;
+  const moduleUrl = new URL(import.meta.url);
+  const rootUrl = moduleUrl.pathname.endsWith("/dnd5e.mjs")
+    ? new URL("./", moduleUrl)
+    : new URL("../", moduleUrl);
+  // Release installs have the bundle at dnd5e.mjs; development builds keep dnd5e-compiled.mjs.
+  const bundleFiles = ["dnd5e.mjs", "dnd5e-compiled.mjs"];
+
+  if ( fs ) {
+    for ( const file of bundleFiles ) {
+      try {
+        const content = fs.readFileSync(new URL(file, rootUrl), "utf8");
+        if ( content && !isSourceEntry(content) ) {
+          bundledSourceCache = content;
+          return content;
+        }
+      } catch{}
+    }
+  }
+  for ( const file of bundleFiles ) {
     try {
-      const content = fs.readFileSync(
-        new URL("../dnd5e-compiled.mjs", import.meta.url), "utf8"
-      );
-      if (content) return content;
+      const resp = await fetch(`systems/dnd5e/${file}`);
+      if ( resp.ok ) {
+        const content = await resp.text();
+        if ( content && !isSourceEntry(content) ) {
+          bundledSourceCache = content;
+          return content;
+        }
+      }
     } catch{}
   }
-  try {
-    const resp = await fetch("systems/dnd5e/dnd5e-compiled.mjs");
-    if (resp.ok) return await resp.text();
-  } catch{}
 
-  // Fallback: try individual source file for development setups
+  // Fallback: try individual source file for development setups without a built bundle
   if (modulePath) {
+    const relative = modulePath.replace(/^\.\.\//, "");
     if (fs) {
       try {
-        return fs.readFileSync(new URL(modulePath, import.meta.url), "utf8");
+        return fs.readFileSync(new URL(relative, rootUrl), "utf8");
       } catch{}
     }
     try {
-      const resp = await fetch(
-        `systems/dnd5e/${modulePath.replace(/^\.\.\//, "")}`
-      );
+      const resp = await fetch(`systems/dnd5e/${relative}`);
       if (resp.ok) return await resp.text();
     } catch{}
   }
