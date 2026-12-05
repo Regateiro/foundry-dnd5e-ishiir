@@ -82,7 +82,7 @@
         "configuration": {
           "items": [
             "Compendium.dnd5e.sieg5e-classfeatures.s6d93908f1193aca",
-            "Compendium.dnd5e.sieg5e-classfeatures.s7f0434c7d8dca25"
+            "Compendium.dnd5e.sieg5e-classfeatures.s4a13998e4740daa"
           ]
         }
       },
@@ -106,7 +106,7 @@
         "icon": "systems/dnd5e/icons/svg/item-grant.svg",
         "configuration": {
           "items": [
-            "Compendium.dnd5e.sieg5e-classfeatures.sf2e9b9d8418bb8e",
+            "Compendium.dnd5e.sieg5e-classfeatures.s60497f60ad4593c",
             "Compendium.dnd5e.sieg5e-classfeatures.s96e331596596736"
           ]
         }
@@ -119,7 +119,7 @@
     "systemVersion": "2.4.9",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151228,
+    "modifiedTime": 1796464057381,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s57d41a3468f6df6",

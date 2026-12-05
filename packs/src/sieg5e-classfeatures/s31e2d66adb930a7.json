@@ -3,7 +3,7 @@
   "type": "feat",
   "system": {
     "description": {
-      "value": "<p>When you cast Banishment, you can treat it as one spell level higher than the Spell Slot you expended for the purpose of determining its effects and it does not count against your Concentration limit, though the initial instance of the spell ends if you cast it again.</p><p>If you fail a Concentration Saving Throw and you are currently Concentration on more than one spell, you lose Concentration on both spells.</p>",
+      "value": "<p>When you cast Banishment, you can treat it as one spell level higher than the Spell Slot you expended for the purpose of determining its effects and it does not count against your Concentration limit, though the initial instance of the spell ends if you cast it again.</p><p>If you fail a Concentration Saving Throw and you are currently Concentrating on more than one spell, you lose Concentration on both spells.</p>",
       "chat": "",
       "unidentified": ""
     },
@@ -76,7 +76,7 @@
     "systemVersion": "2.4.9",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1785969175120,
+    "modifiedTime": 1796464057381,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s31e2d66adb930a7",
