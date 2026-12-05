@@ -21,11 +21,15 @@ let bundledSourceCache = null;
 /**
  * Is the provided content the source entry point (which still imports `./module/...`) rather than
  * the compiled bundle?
+ *
+ * The pattern is anchored to a real import line and written as a regex so that the check does not
+ * match itself once the tests are bundled: the compiled release bundle contains this function's
+ * source text.
  * @param {string} content  File contents.
  * @returns {boolean}
  */
 function isSourceEntry(content) {
-  return content.includes('import DND5E from "./module/config.mjs"');
+  return /(^|\n)import DND5E from "\.\/module\/config\.mjs";/.test(content);
 }
 
 /**
