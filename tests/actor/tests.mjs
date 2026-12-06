@@ -1176,11 +1176,11 @@ async function test_effectDurationRests(actor) {
 
     // 19-21: Duration label handling.
     id = await makeEffect(2, "Rest Duration 12");
-    results.display_plural = assert("2 Rests", get(id).durationDisplay);
+    results.display_plural = assert("2 Rests (Dusk)", get(id).durationDisplay);
     await get(id).update({ "flags.dnd5e.durationRests": 1 });
-    results.display_singular = assert("1 Rest", get(id).durationDisplay);
+    results.display_singular = assert("1 Rest (Dusk)", get(id).durationDisplay);
     await get(id).update({ "flags.dnd5e.durationRests": 0 });
-    results.display_zero = assert("0 Rests", get(id).durationDisplay);
+    results.display_zero = assert("0 Rests (Dusk)", get(id).durationDisplay);
     await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
     effectIds.delete(id);
 
@@ -1230,6 +1230,14 @@ async function test_effectDurationRests(actor) {
     // 34: The effects list marks dawn-anchored durations.
     id = await makeEffect(2, "Rest Duration Dawn 04", "dawn");
     results.display_dawn = assert("2 Rests (Dawn)", get(id).durationDisplay);
+    await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
+    effectIds.delete(id);
+
+    // 34b: Rest-limited effects are listed under Temporary, not Passive.
+    id = await makeEffect(2, "Rest Duration Category");
+    const categories = ActiveEffect5e.prepareActiveEffectCategories([get(id)]);
+    results.temp_category = assert(true, categories.temporary.effects.some(e => e.id === id));
+    results.passive_category_empty = assert(0, categories.passive.effects.length);
     await actor.deleteEmbeddedDocuments("ActiveEffect", [id]);
     effectIds.delete(id);
 

@@ -656,6 +656,7 @@
 "DND5E.EffectDurationRestsDawn": "At Dawn",
 "DND5E.EffectDurationRestsDusk": "At Dusk",
 "DND5E.EffectDurationRestsDawnShort": "Dawn",
+"DND5E.EffectDurationRestsDuskShort": "Dusk",
 "DND5E.EffectDurationRestsTimingHint": "At Dusk allows the effect to remain active for the day after the count reaches 0, while At Dawn does not. This ensures the number of rests is accurate to the effect's duration in days.",
 "DND5E.EffectDurationExpiredRest": "The following effects have expired and been disabled: {effects}.",
 "DND5E.IdentifierCopy": "Copy Identifier",

@@ -168,7 +168,8 @@ export default class ActiveEffect5e extends ActiveEffect {
   /**
    * Build the duration label shown in the effects list.
    * @param {ActiveEffect5e} effect  The effect to describe.
-   * @returns {string}               A label combining the core duration and the rest duration.
+   * @returns {string}               A label combining the core duration and the rest duration, always
+   *                                 annotated with its Dawn/Dusk anchor.
    */
   static getDurationDisplay(effect) {
     const rests = ActiveEffect5e.getRestDuration(effect);
@@ -176,11 +177,9 @@ export default class ActiveEffect5e extends ActiveEffect {
     if ( effect.duration?.label && (effect.duration.type !== "none") ) parts.push(effect.duration.label);
     if ( rests !== null ) {
       const key = rests === 1 ? "DND5E.EffectDurationRestsLabelOne" : "DND5E.EffectDurationRestsLabel";
-      let label = game.i18n.format(key, { count: rests });
-      if ( ActiveEffect5e.getRestTiming(effect) === "dawn" ) {
-        label += ` (${game.i18n.localize("DND5E.EffectDurationRestsDawnShort")})`;
-      }
-      parts.push(label);
+      const timing = ActiveEffect5e.getRestTiming(effect);
+      const shortKey = timing === "dawn" ? "DND5E.EffectDurationRestsDawnShort" : "DND5E.EffectDurationRestsDuskShort";
+      parts.push(`${game.i18n.format(key, { count: rests })} (${game.i18n.localize(shortKey)})`);
     }
     if ( !parts.length ) parts.push(effect.duration?.label ?? "");
     return parts.join(" · ");
@@ -322,7 +321,8 @@ export default class ActiveEffect5e extends ActiveEffect {
       if ( game.dnd5e.isV10 ) e._getSourceName(); // Trigger a lookup for the source name
       if ( e.isSuppressed ) categories.suppressed.effects.push(e);
       else if ( e.disabled ) categories.inactive.effects.push(e);
-      else if ( e.isTemporary ) categories.temporary.effects.push(e);
+      // Rest-limited effects carry a core duration of "none" but are still temporary, not passive.
+      else if ( e.isTemporary || ActiveEffect5e.getRestDuration(e) !== null ) categories.temporary.effects.push(e);
       else categories.passive.effects.push(e);
     }
     categories.suppressed.hidden = !categories.suppressed.effects.length;

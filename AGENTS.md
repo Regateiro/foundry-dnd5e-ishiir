@@ -690,7 +690,8 @@ Actor5e#_rest(chat, newDay, recoverArmorMastery, longRest, ...)
 ActiveEffect5e#prepareDerivedData()
     → durationRests       (number|null)
     → durationRestsTiming ("dawn"|"dusk")
-    → durationDisplay     (core duration · "N Rests" · "(Dawn)" when dawn)
+    → durationDisplay     (core duration · "N Rests (Dawn)" / "N Rests (Dusk)")
+    → prepareActiveEffectCategories: rest-limited effects are listed under Temporary, not Passive
 
 ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect sheet)
     → appends templates/apps/effect-duration-rests.hbs to .tab[data-tab="duration"]
@@ -705,12 +706,13 @@ ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect she
 | `templates/apps/effect-duration-rests.hbs` | "Duration (Rests)" field injected into the effect config sheet |
 | `templates/actors/parts/active-effects.hbs` | Renders `effect.durationDisplay` in the effects list |
 | `dnd5e.mjs` | Registers `ActiveEffectConfig5e` as the default Active Effect config sheet |
-| `lang/en.json` | 11 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
+| `lang/en.json` | 12 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
 | `tests/actor/tests.mjs` | `actor.effectDurationRests` suite |
 
 ### Key Behaviors
 - **Rest evaluation**: both timings decrement the counter once per rest. Reaching 0 disables the effect immediately with "At Dawn"; with "At Dusk" the effect survives that rest (grace day) and is disabled by the next one, which begins at 0
-- **At Dawn / At Dusk**: `flags.dnd5e.durationRestsTiming` controls whether the effect ends as soon as the counter reaches 0 ("At Dawn") or after the following rest ("At Dusk", default)
+- **At Dawn / At Dusk**: `flags.dnd5e.durationRestsTiming` controls whether the effect ends as soon as the counter reaches 0 ("At Dawn") or after the following rest ("At Dusk", default). The duration label always shows the anchor: "N Rests (Dawn)" or "N Rests (Dusk)"
+- **Temporary, not passive**: the actor sheet lists rest-limited effects in the Temporary section (they carry no core duration)
 - **Field is emptied**: auto-disable deletes the counter and timing flags (`-=`) instead of storing 0, so the config input is blank and re-enabling does not immediately expire the effect
 - **Blank = no limit**: absent / `null` / blank / whitespace / non-numeric / negative values are ignored; fractional values are floored; explicit `0` means "expired"
 - **Short = long**: `result.longRest` and `result.newDay` are ignored
