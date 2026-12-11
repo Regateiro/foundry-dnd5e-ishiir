@@ -21,33 +21,93 @@
 import { getGridDistance } from "./grid.mjs";
 
 /**
- * Broadcast only the latest elevation state once per animation frame.
+ * Test whether any ruler segment still references a label that is no longer attached.
+ *
+ * Removing a waypoint destroys its label in place, while core's `measure()` can bail out before
+ * rebuilding `segments` when the destination has not changed. The stale segment then keeps the
+ * removed path visible and references a destroyed PIXI object.
+ * @param {object} ruler The ruler whose segments should be checked.
+ * @returns {boolean} Whether a segment references a detached/destroyed label.
+ */
+function hasStaleSegmentLabels(ruler) {
+  const labels = ruler.labels?.children;
+  if ( !Array.isArray(labels) ) return false;
+  return (ruler.segments ?? []).some(segment => segment.label && !labels.includes(segment.label));
+}
+
+/**
+ * Test whether the ruler's PIXI display objects are still safe to draw.
+ *
+ * A frame is deferred until the next animation tick, so the measurement can change shape in the
+ * meantime. Removing a waypoint destroys its label but core's `measure()` can bail out early when
+ * the destination is unchanged, leaving `this.segments` pointing at that destroyed label. Drawing it
+ * then throws `can't access property "position", this.transform is null`. The label-membership check
+ * is the load-bearing guard; the container-transform checks are additional defence in depth for a
+ * lifecycle that destroys the PIXI objects outright. Skip the redraw in those cases and let the next
+ * real measure rebuild the display.
+ * @param {object} ruler The ruler whose display state should be checked.
+ * @returns {boolean} Whether the ruler path can be redrawn.
+ */
+function canRedrawRuler(ruler) {
+  if ( !ruler.ruler || !ruler.labels ) return false;
+  if ( (ruler.ruler.transform === null) || (ruler.labels.transform === null) ) return false;
+  return !hasStaleSegmentLabels(ruler);
+}
+
+/**
+ * Coalesce the per-frame ruler update to one animation frame.
+ *
+ * Wheel events and key repeats fire far faster than the canvas can redraw, and only the final
+ * elevation for the frame is visible. The distance recomputation stays synchronous (it is cheap and
+ * callers read `segment.distance` immediately); the PIXI clear + redraw and the activity broadcast
+ * are both deferred into this single frame. Only the latest state is ever sent, so peers see one
+ * message per frame instead of one per input event.
  *
  * The pending frame is tracked on the ruler instance itself rather than in module scope so that a
  * stale frame (for example one scheduled against a previous ruler, or while a test swaps out
- * `requestAnimationFrame`) can never block later broadcasts.
- * @param {object} ruler The local ruler to synchronize.
+ * `requestAnimationFrame`) can never block later updates.
+ * @param {object} ruler The local ruler to redraw and synchronize.
+ * @param {object} [options] Frame options.
+ * @param {boolean} [options.broadcast=false] Whether peers should receive the resulting state.
  */
-function queueRulerBroadcast(ruler) {
-  if ( ruler._sieg5eBroadcastFrame != null ) return;
-  ruler._sieg5eBroadcastFrame = requestAnimationFrame(() => {
-    ruler._sieg5eBroadcastFrame = null;
+function queueRulerFrame(ruler, { broadcast = false } = {}) {
+  if ( broadcast ) ruler._sieg5eBroadcastPending = true;
+  if ( ruler._sieg5eFrame != null ) return;
+  ruler._sieg5eFrame = requestAnimationFrame(() => {
+    ruler._sieg5eFrame = null;
+    const shouldBroadcast = ruler._sieg5eBroadcastPending === true;
+    ruler._sieg5eBroadcastPending = false;
 
     // The ruler may have been cleared or replaced before this frame ran. The clear() patch also
     // cancels the pending frame; this guard covers a ruler that was swapped out by a scene change.
-    if ( (getActiveRuler() !== ruler) || !game.user.hasPermission("SHOW_RULER") ) return;
-    game.user.broadcastActivity({ ruler: ruler.toJSON() });
+    if ( getActiveRuler() !== ruler ) return;
+
+    // A waypoint may have been removed since this frame was queued, destroying one of the labels
+    // that `segments` still references. Redrawing a destroyed label throws, so skip the render.
+    if ( canRedrawRuler(ruler) ) {
+      ruler.ruler.clear();
+      ruler._drawMeasuredPath();
+    }
+
+    if ( shouldBroadcast && game.user.hasPermission("SHOW_RULER") ) {
+      game.user.broadcastActivity({ ruler: ruler.toJSON() });
+    }
   });
 }
 
 /**
- * Cancel a pending elevation broadcast when its ruler is cleared.
+ * Cancel the pending ruler frame when its ruler is cleared.
+ *
+ * This drops both the deferred redraw and any queued broadcast, so a measurement that ends cannot
+ * emit stale elevation state to peers.
  * @param {object} ruler The ruler being cleared.
  */
-function cancelRulerBroadcast(ruler) {
-  if ( ruler._sieg5eBroadcastFrame == null ) return;
-  cancelAnimationFrame(ruler._sieg5eBroadcastFrame);
-  ruler._sieg5eBroadcastFrame = null;
+function cancelRulerFrame(ruler) {
+  if ( ruler._sieg5eFrame != null ) {
+    cancelAnimationFrame(ruler._sieg5eFrame);
+    ruler._sieg5eFrame = null;
+  }
+  ruler._sieg5eBroadcastPending = false;
 }
 
 /**
@@ -120,13 +180,22 @@ export function adjustElevation(ruler, delta) {
   const lastIndex = ruler.segments.length - 1;
   segmentElevations[lastIndex] = (segmentElevations[lastIndex] || 0) + delta;
 
-  // Force re-render - _drawMeasuredPath will apply elevation before drawing labels
-  ruler._computeDistance(true);
-  ruler.ruler.clear();
-  ruler._drawMeasuredPath();
-
-  // Coalesce rapid wheel/key repeats; the final elevation for the frame is what peers need.
-  if ( game.user.hasPermission("SHOW_RULER") ) queueRulerBroadcast(ruler);
+  // Force a re-render - _drawMeasuredPath will apply elevation before drawing labels. The distance
+  // recomputation stays synchronous so callers observe updated segment data immediately, but the
+  // PIXI redraw and the activity broadcast are coalesced into one animation frame. Prefer the live
+  // Shift state so releasing the key without moving the mouse does not keep free-measurement mode
+  // until the next mousemove; fall back to the mode recorded by the last measure(). The recorded
+  // value is what option-less measure() calls (notably Ruler.update()) use, and it is refreshed here
+  // so toJSON()/remote clients always receive the mode actually used for this display.
+  const shiftActive = (typeof KeyboardManager !== "undefined")
+    ? game?.keyboard?.isModifierActive?.(KeyboardManager.MODIFIER_KEYS.SHIFT)
+    : undefined;
+  const gridSpaces = (typeof shiftActive === "boolean")
+    ? !shiftActive
+    : (ruler._sieg5eGridSpaces ?? true);
+  ruler._sieg5eGridSpaces = gridSpaces;
+  ruler._computeDistance(gridSpaces);
+  queueRulerFrame(ruler, { broadcast: game.user.hasPermission("SHOW_RULER") });
 }
 
 /**
@@ -224,12 +293,34 @@ export function installRulerPatches(gameCanvas) {
   // would be lost and remote clients couldn't display the correct elevation.
   //
   // Note: We default to [0] to ensure there's always elevation data (even if unchanged).
+  // `gridSpaces` carries the Shift/free-measurement mode so observer clients compute the same
+  // distances as the sender instead of silently falling back to grid-space measurement.
   const originalToJSON = Ruler.prototype.toJSON;
   if (originalToJSON) {
     Ruler.prototype.toJSON = function() {
       const data = originalToJSON.call(this);
       data.segmentElevations = this.segmentElevations || [0];
+      data.gridSpaces = this._sieg5eGridSpaces ?? true;
       return data;
+    };
+  }
+
+  // === Patch: Ruler.measure() ===
+  //
+  // Purpose: Remember whether the measurement is snapped to grid spaces.
+  //
+  // Why: Core toggles grid-space measurement while Shift is held (`gridSpaces: !event.shiftKey`).
+  // adjustElevation() later recomputes distances when the wheel/arrow keys change elevation; without
+  // remembering the active mode it would silently switch the measurement back to grid-space
+  // distances, making Shift appear to do nothing while adjusting elevation. Calls that omit the
+  // option (notably `Ruler.update()`) reuse the recorded mode so remote measurements stay in sync.
+  const originalMeasure = Ruler.prototype.measure;
+  if ( originalMeasure ) {
+    Ruler.prototype.measure = function(destination, options = {}) {
+      options ??= {}; // Explicit null is not covered by the default parameter.
+      if ( typeof options.gridSpaces === "boolean" ) this._sieg5eGridSpaces = options.gridSpaces;
+      const gridSpaces = options.gridSpaces ?? (this._sieg5eGridSpaces ?? true);
+      return originalMeasure.call(this, destination, { ...options, gridSpaces });
     };
   }
 
@@ -255,10 +346,14 @@ export function installRulerPatches(gameCanvas) {
       //
       // Copy rather than alias: adjustElevation() mutates this array in place and
       // _removeWaypoint() pops from it, so holding a reference to the broadcast payload would
-      // let local measurement corrupt the serialized data.
-      if (data.segmentElevations) {
-        this.segmentElevations = [...data.segmentElevations];
-      }
+      // let local measurement corrupt the serialized data. A payload without elevations (for
+      // example from a client that does not run this system) must not leave the previous
+      // measurement's values in place.
+      this.segmentElevations = Array.isArray(data.segmentElevations) ? [...data.segmentElevations] : [0];
+
+      // Restore the sender's Shift/free-measurement mode. The measure() wrapper uses this value
+      // when core passes no explicit option, so the observer computes the same distances.
+      this._sieg5eGridSpaces = (typeof data.gridSpaces === "boolean") ? data.gridSpaces : true;
 
       // Core's update() sets the waypoints and then calls measure(). When the destination actually
       // moved, measure() recomputes segments, runs _computeDistance() (elevation-aware, since we
@@ -269,13 +364,33 @@ export function installRulerPatches(gameCanvas) {
       // elevation-only broadcast — the user scrolling the wheel without moving the mouse — is
       // exactly that case, so we must drive the recompute/render ourselves or remote clients would
       // keep showing stale elevation labels. Detect the bail-out by segment-array identity.
+      const waypointsBefore = this.waypoints.length;
       const segmentsBefore = this.segments;
       const result = originalUpdate.call(this, data);
 
       if ( this.segments === segmentsBefore ) {
-        this._computeDistance(true);
+        // The same bail-out also occurs when the sender right-clicks a waypoint without moving the
+        // cursor. Then the segment list still describes the removed path, so rebuild it from the
+        // incoming waypoints and refresh the grid highlight; otherwise observer clients keep
+        // showing the removed segment until the sender crosses into another grid square.
+        if ( this.waypoints.length !== waypointsBefore ) {
+          this.segments = this._getMeasurementSegments();
+
+          // Core's update() only ever adds labels, so a removed waypoint leaves its old label behind
+          // on this client. Hide leftovers beyond the incoming waypoint count.
+          for ( let i = this.waypoints.length; i < this.labels.children.length; i++ ) {
+            this.labels.children[i].visible = false;
+          }
+        }
+
+        this._computeDistance(this._sieg5eGridSpaces ?? true);
         this.ruler.clear();
         this._drawMeasuredPath();
+
+        if ( this.waypoints.length !== waypointsBefore ) {
+          this.highlightLayer.clear();
+          for ( const segment of this.segments ) this._highlightMeasurementSegment(segment);
+        }
       }
 
       // Core rebuilds this.segments from the incoming waypoints, so re-align the elevation array
@@ -341,8 +456,9 @@ export function installRulerPatches(gameCanvas) {
   const originalClear = Ruler.prototype.clear;
   if (originalClear) {
     Ruler.prototype.clear = function() {
-      cancelRulerBroadcast(this);
+      cancelRulerFrame(this);
       this.segmentElevations = [0];
+      this._sieg5eGridSpaces = true;
       return originalClear.call(this);
     };
   }
@@ -365,26 +481,51 @@ export function installRulerPatches(gameCanvas) {
 
   // === Patch: Ruler._removeWaypoint() ===
   //
-  // Purpose: Remove elevation slot when a waypoint is removed.
+  // Purpose: Keep the elevation array in sync when a waypoint is removed, and repaint immediately
+  // when core leaves the removed segment on screen.
   //
-  // Why: Each waypoint creates a segment, and each segment needs an elevation value.
-  // When a waypoint is removed (right-click on waypoint), we must pop the corresponding
-  // elevation from the array to keep them in sync.
+  // Why: Each waypoint creates a segment, and each segment needs an elevation value. When a waypoint
+  // is removed (right-click on waypoint), we must pop the corresponding elevation from the array to
+  // keep them in sync. Core also destroys the segment's label and then calls `measure()`, but
+  // `measure()` early-returns when the cursor destination has not changed. That leaves `segments`
+  // pointing at the destroyed label, so the removed segment stays visible until the mouse enters a
+  // different grid square - and any deferred redraw throws on the dead label.
   const originalRemoveWaypoint = Ruler.prototype._removeWaypoint;
   if (originalRemoveWaypoint) {
     Ruler.prototype._removeWaypoint = function(point, options) {
       const waypointsBefore = this.waypoints.length;
+      const snap = options?.snap ?? true;
       const result = originalRemoveWaypoint.call(this, point, options);
 
-      // Core no-ops when the point is not near an existing waypoint. Only resync if one was
-      // actually removed — a blind pop would desync the array in the no-op case.
-      //
-      // Note this.segments is still the pre-removal list here (core recomputes it on the next
-      // measure()), so syncSegmentElevations may only trim here. That is the safe direction: a
-      // trailing surplus entry is ignored by _computeDistance, whereas a too-short array would
-      // shift every segment's elevation onto the wrong one.
-      if ( this.waypoints.length < waypointsBefore ) syncSegmentElevations(this);
-      else if ( !this.waypoints.length ) this.segmentElevations = [0];
+      // Core's _removeWaypoint() unconditionally pops the last waypoint and destroys its label.
+      // Keep the guard defensive: a future/third-party override may leave the list unchanged.
+      if ( this.waypoints.length < waypointsBefore ) {
+        // Rebuild against the surviving labels when core's measure() bailed out, then repaint so
+        // the removed segment disappears immediately instead of waiting for the next mouse move.
+        // measure() normally refreshes the grid highlight too, so do that as well or the old path
+        // stays highlighted after the right-click.
+        if ( hasStaleSegmentLabels(this) ) {
+          this.segments = this._getMeasurementSegments();
+          this._computeDistance(snap);
+          this.ruler.clear();
+          this._drawMeasuredPath();
+          this.highlightLayer.clear();
+          for ( const segment of this.segments ) this._highlightMeasurementSegment(segment);
+        }
+        syncSegmentElevations(this);
+
+        // Drop any frame queued by an earlier wheel adjustment: this synchronous repaint plus the
+        // immediate broadcast already carry the post-removal state, so letting the frame run would
+        // only redraw the same path and send a duplicate activity message.
+        cancelRulerFrame(this);
+
+        // Right-clicking does not move the mouse, so core would only broadcast the new waypoint
+        // list on the next mousemove. Observer clients would keep showing the removed segment until
+        // then. Send the updated state immediately so remote rulers match the measuring client.
+        if ( game.user.hasPermission("SHOW_RULER") ) {
+          game.user.broadcastActivity({ ruler: this.toJSON() });
+        }
+      }
 
       return result;
     };

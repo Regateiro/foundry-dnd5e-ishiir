@@ -11,7 +11,7 @@ export default class ItemGrantAdvancement extends Advancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       dataModels: {
         configuration: ItemGrantConfigurationData
       },
@@ -23,7 +23,7 @@ export default class ItemGrantAdvancement extends Advancement {
         config: ItemGrantConfig,
         flow: ItemGrantFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

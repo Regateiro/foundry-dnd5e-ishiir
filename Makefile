@@ -2,8 +2,15 @@
 
 AUTH_TOKEN ?=
 
+# Fail fast on any error (including HTTP errors surfaced by curl and broken pipes)
+SHELL := /bin/bash
+.SHELLFLAGS := -eu -o pipefail -c
 
-.PHONY: install lint-py
+# Destination of `make install`; override with `make install FOUNDRY_SYSTEM=/path/to/system`
+FOUNDRY_SYSTEM ?= /home/regateiro/.local/share/FoundryVTT/Data/systems/dnd5e
+
+
+.PHONY: install lint-py check configure-env regenerate-packs-ishiir
 
 configure-env:
 	@pipx install nodeenv
@@ -14,24 +21,35 @@ install:
 	@echo "Rebuilding system..."
 	@.venv/bin/npm run build:clean
 	@.venv/bin/npm run build
-	@echo "Deploying to development environment..."
-	@rsync -avz --delete --exclude 'node_modules' --exclude '.venv' --exclude '.git' ./ /home/regateiro/.local/share/FoundryVTT/Data/systems/dnd5e
+	@echo "Deploying to development environment ($(FOUNDRY_SYSTEM))..."
+	@rsync -avz \
+	  --exclude 'node_modules' \
+	  --exclude '.venv' \
+	  --exclude '.git' \
+	  --exclude 'tests' \
+	  --exclude 'docs' \
+	  --exclude 'utils' \
+	  --exclude '.github' \
+	  --exclude 'packs/src' \
+	  --exclude '__pycache__' \
+	  --exclude '*.pyc' \
+	  --exclude 'PrivateRules.mak' \
+	  --exclude 'sieg5e-*.json' \
+	  ./ $(FOUNDRY_SYSTEM)
 	@echo "Deployment to development environment complete."
 
 regenerate-packs-ishiir:
-	@curl -s -H "Authorization: Bearer $(AUTH_TOKEN)" "https://regateiro.pt/sieg5e/api?source=Ishiir" > sieg5e-ishiir.json
-	@curl -s -H "Authorization: Bearer $(AUTH_TOKEN)" "https://regateiro.pt/sieg5e/api?source=Arkaeos" > sieg5e-arkaeos.json
-	@python3 generate_ishiir_packs.py ishiir
-	@.venv/bin/npm run build:clean
-	@.venv/bin/npm run build
-	@echo "Resetting pack JSON files whose only diff is _stats.modifiedTime..."
-	@git ls-files -- 'packs/src/**/*.json' | grep -v '^sieg5e-' | while read f; do \
-	  if git diff --quiet "$${f}" 2>/dev/null; then continue; fi; \
-	  changes=$$(git diff "$$f" | grep '^[-+]' | sed 's/^[-+]//' | grep -v '"modifiedTime"' | grep -v '^-- a/' | grep -v '++ b/' || true); \
-	  if [ -z "$$changes" ]; then git checkout -- "$$f" && echo "  reset: $$f"; fi; \
-	done
+	@set -euo pipefail; curl -fsSL --retry 3 --retry-delay 2 -H "Authorization: Bearer $(AUTH_TOKEN)" "https://regateiro.pt/sieg5e/api?source=Ishiir" > sieg5e-ishiir.json
+	@set -euo pipefail; curl -fsSL --retry 3 --retry-delay 2 -H "Authorization: Bearer $(AUTH_TOKEN)" "https://regateiro.pt/sieg5e/api?source=Arkaeos" > sieg5e-arkaeos.json
+	@set -euo pipefail; python3 generate_ishiir_packs.py ishiir
+	@set -euo pipefail; .venv/bin/npm run build:clean
+	@set -euo pipefail; .venv/bin/npm run build
 	@echo "Done."
 	@rm sieg5e-*.json
+
+check:
+	@npm run lint
+	@npm run build
 
 lint-py:
 	@isort --profile black ./generate_ishiir_packs.py

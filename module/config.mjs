@@ -993,17 +993,6 @@ preLocalize("damageTypes", { sort: true });
 
 /* -------------------------------------------- */
 
-/**
- * Types of damage to which an actor can possess resistance, immunity, or vulnerability.
- * @enum {string}
- * @deprecated
- */
-DND5E.damageResistanceTypes = {
-  ...DND5E.damageTypes,
-  physical: "DND5E.DamagePhysical"
-};
-preLocalize("damageResistanceTypes", { sort: true });
-
 /* -------------------------------------------- */
 /*  Movement                                    */
 /* -------------------------------------------- */
@@ -1686,11 +1675,13 @@ DND5E.consumableResources = [
 DND5E.conditionTypes = {
   blinded: "DND5E.ConBlinded",
   charmed: "DND5E.ConCharmed",
+  confused: "DND5E.ConConfused",
   dazed: "DND5E.ConDazed",
   deafened: "DND5E.ConDeafened",
   diseased: "DND5E.ConDiseased",
   exhaustion: "DND5E.ConExhaustion",
   frightened: "DND5E.ConFrightened",
+  frozen: "DND5E.ConFrozen",
   grappled: "DND5E.ConGrappled",
   incapacitated: "DND5E.ConIncapacitated",
   invisible: "DND5E.ConInvisible",

@@ -3,6 +3,17 @@ import { damageRoll } from "./dice/_module.mjs";
 import * as Trait from "./documents/actor/trait.mjs";
 
 /**
+ * Cache of computed average damage values, keyed by resolved formula. Enriched descriptions are
+ * re-rendered constantly (sheet renders, chat cards, journals), so evaluating the same formula
+ * twice per render is wasteful.
+ * @type {Map<string, number>}
+ */
+const averageDamageCache = new Map();
+
+/** Maximum number of entries retained in {@link averageDamageCache}. */
+const AVERAGE_DAMAGE_CACHE_LIMIT = 500;
+
+/**
  * Set up the custom text enricher.
  */
 export function registerCustomEnrichers() {
@@ -241,9 +252,16 @@ async function enrichDamage(config, label, options) {
   if ( config.average ) {
     localizationType = "Long";
     if ( config.average === true ) {
-      const minRoll = await Roll.create(config.formula).evaluate({ minimize: true, async: true });
-      const maxRoll = await Roll.create(config.formula).evaluate({ maximize: true, async: true });
-      localizationData.average = Math.floor((minRoll.total + maxRoll.total) / 2);
+      let average = averageDamageCache.get(config.formula);
+      if ( average === undefined ) {
+        const minRoll = await Roll.create(config.formula).evaluate({minimize: true, async: true});
+        const maxRoll = await Roll.create(config.formula).evaluate({maximize: true, async: true});
+        average = Math.floor((minRoll.total + maxRoll.total) / 2);
+        if ( averageDamageCache.size < AVERAGE_DAMAGE_CACHE_LIMIT ) {
+          averageDamageCache.set(config.formula, average);
+        }
+      }
+      localizationData.average = average;
     } else if ( Number.isNumeric(config.average) ) {
       localizationData.average = config.average;
     }
@@ -318,7 +336,10 @@ async function enrichSave(config, label, options) {
  */
 function _addDataset(element, dataset) {
   for ( const [key, value] of Object.entries(dataset) ) {
-    if ( !["input", "values"].includes(key) && value ) element.dataset[key] = value;
+    // Preserve explicit falsy values (e.g. `dc=0`) while skipping unset ones.
+    if ( !["input", "values"].includes(key) && (value !== undefined) && (value !== null) && (value !== "") ) {
+      element.dataset[key] = value;
+    }
   }
 }
 

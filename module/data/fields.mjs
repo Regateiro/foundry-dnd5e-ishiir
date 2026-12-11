@@ -113,6 +113,14 @@ export class AdvancementDataField extends foundry.data.fields.ObjectField {
  */
 export class FormulaField extends foundry.data.fields.StringField {
 
+  /**
+   * Formulas that have already passed validation, keyed by deterministic flag and formula.
+   * Validation parses and tokenizes a `Roll`, so the same handful of formulas would otherwise be
+   * re-parsed on every document clean/validation pass.
+   * @type {Set<string>}
+   */
+  #validated = new Set();
+
   /** @inheritdoc */
   static get _defaults() {
     return foundry.utils.mergeObject(super._defaults, {
@@ -124,12 +132,21 @@ export class FormulaField extends foundry.data.fields.StringField {
 
   /** @inheritdoc */
   _validateType(value) {
+    // The overwhelming majority of formula fields are blank, so skip the expensive parse entirely.
+    if ( !value ) return super._validateType(value);
+
+    const cacheKey = `${this.options.deterministic ? "d" : "n"}:${value}`;
+    if ( this.#validated.has(cacheKey) ) return super._validateType(value);
+
     if ( this.options.deterministic ) {
       const roll = new Roll(value);
       if ( !roll.isDeterministic ) throw new Error("must not contain dice terms");
       Roll.safeEval(roll.formula);
     }
     else Roll.validate(value);
+
+    // Bounded so that arbitrary user-entered formulas cannot grow the cache without limit.
+    if ( this.#validated.size < 1000 ) this.#validated.add(cacheKey);
     super._validateType(value);
   }
 }

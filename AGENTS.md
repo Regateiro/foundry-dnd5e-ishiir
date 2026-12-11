@@ -4,8 +4,8 @@
 **Sieg5e** — a custom D&D 5th Edition game system for [Foundry Virtual Tabletop](https://foundryvtt.com). This is a fork/variant of the official `foundryvtt/dnd5e` system.
 
 - **System ID**: `dnd5e`
-- **Version**: 2.4.10
-- **Foundry compatibility**: minimum 10.303, verified on v11
+- **Version**: 2.4.37
+- **Foundry compatibility**: minimum 10.303, verified on v10 (10.303) — the system targets V10 only
 - **Target platform**: Foundry VTT (server-side JavaScript)
 
 ## Build, Lint & Test

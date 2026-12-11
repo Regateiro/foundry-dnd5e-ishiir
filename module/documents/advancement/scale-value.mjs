@@ -10,7 +10,7 @@ export default class ScaleValueAdvancement extends Advancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       dataModels: {
         configuration: ScaleValueConfigurationData
       },
@@ -24,7 +24,7 @@ export default class ScaleValueAdvancement extends Advancement {
         config: ScaleValueConfig,
         flow: ScaleValueFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

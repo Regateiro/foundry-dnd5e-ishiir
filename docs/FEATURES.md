@@ -1,7 +1,7 @@
 # Sieg5e — Complete Feature Reference
 
-> **System**: Sieg5e (fork of `foundryvtt/dnd5e`) · **ID**: `dnd5e` · **Version**: 2.4.19
-> **Foundry**: min 10.303, verified v11
+> **System**: Sieg5e (fork of `foundryvtt/dnd5e`) · **ID**: `dnd5e` · **Version**: 2.4.37
+> **Foundry**: min 10.303, verified 10.303 (V10 only)
 
 ---
 

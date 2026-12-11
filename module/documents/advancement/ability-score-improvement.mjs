@@ -13,7 +13,7 @@ export default class AbilityScoreImprovementAdvancement extends Advancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       dataModels: {
         configuration: AbilityScoreImprovementConfigurationData,
         value: AbilityScoreImprovementValueData
@@ -27,7 +27,7 @@ export default class AbilityScoreImprovementAdvancement extends Advancement {
         config: AbilityScoreImprovementConfig,
         flow: AbilityScoreImprovementFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

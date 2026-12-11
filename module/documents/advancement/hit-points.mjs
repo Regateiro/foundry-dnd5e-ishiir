@@ -12,7 +12,7 @@ export default class HitPointsAdvancement extends Advancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       order: 10,
       icon: "systems/dnd5e/icons/svg/hit-points.svg",
       title: game.i18n.localize("DND5E.AdvancementHitPointsTitle"),
@@ -23,7 +23,7 @@ export default class HitPointsAdvancement extends Advancement {
         config: HitPointsConfig,
         flow: HitPointsFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

@@ -22,6 +22,29 @@
  *   of "front" tokens because the InterfaceCanvasGroup renders above the PrimaryCanvasGroup.
  */
 
+/**
+ * Whether a token z-order refresh is already queued for the next animation frame.
+ * @type {boolean}
+ */
+let sortScheduled = false;
+
+/**
+ * Coalesce token re-sorts to at most one per animation frame.
+ *
+ * A canvas sort walks every object in the group, and a ruler move issues one position update per
+ * segment per moved token, so sorting synchronously inside `Token5e#_onUpdate` produced a visible
+ * hitch on scenes with many tokens. Deferring by a single frame is imperceptible.
+ */
+function scheduleTokenSort() {
+  if ( sortScheduled ) return;
+  sortScheduled = true;
+  requestAnimationFrame(() => {
+    sortScheduled = false;
+    globalThis.canvas?.primary?.sortChildren();
+    globalThis.canvas?.tokens?.objects?.sortChildren();
+  });
+}
+
 export default class Token5e extends Token {
 
   /**
@@ -139,9 +162,7 @@ export default class Token5e extends Token {
 
       // Guard the whole canvas access: _onUpdate can fire before the canvas has drawn (e.g. during
       // initial scene load), and canvas.primary is the deepest of these accesses.
-      const primary = globalThis.canvas?.primary;
-      if ( primary ) primary.sortChildren();
-      globalThis.canvas?.tokens?.objects?.sortChildren();
+      scheduleTokenSort();
     }
     return super._onUpdate(...args);
   }

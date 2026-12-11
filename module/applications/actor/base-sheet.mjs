@@ -103,13 +103,14 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
   /** @override */
   async getData(options) {
 
-    // The Actor's data
-    const source = this.actor.toObject();
+    // The Actor's source data. Serializing only the system model avoids deep-cloning the entire
+    // document (items, effects, advancement, …) just to read a few unmodified base values.
+    const source = this.actor.system.toObject();
 
     // Basic data
     const context = {
       actor: this.actor,
-      source: source.system,
+      source,
       system: this.actor.system,
       items: Array.from(this.actor.items),
       itemContext: {},
@@ -152,7 +153,7 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
       abl.icon = this._getProficiencyIcon(abl.proficient);
       abl.hover = CONFIG.DND5E.proficiencyLevels[abl.proficient];
       abl.label = CONFIG.DND5E.abilities[a]?.label;
-      abl.baseProf = source.system.abilities[a]?.proficient ?? 0;
+      abl.baseProf = source.abilities[a]?.proficient ?? 0;
     }
 
     // Skills & tools.
@@ -162,7 +163,7 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
         entry.icon = this._getProficiencyIcon(entry.value);
         entry.hover = CONFIG.DND5E.proficiencyLevels[entry.value];
         entry.label = prop === "skills" ? CONFIG.DND5E.skills[key]?.label : Trait.keyLabel(key, {trait: "tool"});
-        entry.baseValue = source.system[prop]?.[key]?.value ?? 0;
+        entry.baseValue = source[prop]?.[key]?.value ?? 0;
       }
     });
 
@@ -621,9 +622,10 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
     // View Item Sheets
     html.find(".item-edit").click(this._onItemEdit.bind(this));
 
-    // Property attributions
-    html.find("[data-attribution]").mouseover(this._onPropertyAttribution.bind(this));
-    html.find(".attributable").mouseover(this._onPropertyAttribution.bind(this));
+    // Property attributions (`mouseenter` rather than `mouseover` so the handler does not re-fire
+    // while the pointer moves across the element's children).
+    html.find("[data-attribution]").mouseenter(this._onPropertyAttribution.bind(this));
+    html.find(".attributable").mouseenter(this._onPropertyAttribution.bind(this));
 
     // Preparation Warnings
     html.find(".warnings").click(this._onWarningLink.bind(this));
@@ -700,31 +702,50 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
    * @protected
    */
   _disableOverriddenFields(html) {
-    const proficiencyToggles = {
-      ability: /system\.abilities\.([^.]+)\.proficient/,
-      skill: /system\.skills\.([^.]+)\.value/,
-      tool: /system\.tools\.([^.]+)\.value/
-    };
+    const overrides = new Set(Object.keys(foundry.utils.flattenObject(this.actor.overrides)));
+    if ( !overrides.size ) return;
 
-    for ( const override of Object.keys(foundry.utils.flattenObject(this.actor.overrides)) ) {
-      html.find(`input[name="${override}"],select[name="${override}"]`).each((i, el) => {
-        el.disabled = true;
+    // Disable form fields bound to an overridden property in a single pass over the form.
+    html.find("input[name],select[name]").each((i, el) => {
+      if ( !overrides.has(el.name) ) return;
+      el.disabled = true;
+      el.dataset.tooltip = "DND5E.ActiveEffectOverrideWarning";
+    });
+
+    // Rather than querying the whole sheet once per override, collect the affected keys first and
+    // then make a single pass over the toggles that could be marked.
+    const proficiencyPatterns = {
+      ability: /^system\.abilities\.([^.]+)\.proficient$/,
+      skill: /^system\.skills\.([^.]+)\.value$/,
+      tool: /^system\.tools\.([^.]+)\.value$/
+    };
+    const proficiencyOverrides = {ability: new Set(), skill: new Set(), tool: new Set()};
+    const spellOverrides = new Set();
+    for ( const override of overrides ) {
+      for ( const [key, pattern] of Object.entries(proficiencyPatterns) ) {
+        const match = override.match(pattern)?.[1];
+        if ( match ) proficiencyOverrides[key].add(match);
+      }
+      const spell = override.match(/^system\.spells\.(spell\d)\.override$/)?.[1];
+      if ( spell ) spellOverrides.add(spell);
+    }
+
+    if ( Object.values(proficiencyOverrides).some(set => set.size) ) {
+      const selector = Object.keys(proficiencyOverrides).map(k => `li[data-${k}] .proficiency-toggle`).join(",");
+      html.find(selector).each((i, el) => {
+        const li = el.closest("li");
+        const kind = li.dataset.ability ? "ability" : (li.dataset.skill ? "skill" : "tool");
+        if ( !proficiencyOverrides[kind].has(li.dataset[kind]) ) return;
+        el.classList.add("disabled");
         el.dataset.tooltip = "DND5E.ActiveEffectOverrideWarning";
       });
+    }
 
-      for ( const [key, regex] of Object.entries(proficiencyToggles) ) {
-        const [, match] = override.match(regex) || [];
-        if ( match ) {
-          const toggle = html.find(`li[data-${key}="${match}"] .proficiency-toggle`);
-          toggle.addClass("disabled");
-          toggle.attr("data-tooltip", "DND5E.ActiveEffectOverrideWarning");
-        }
-      }
-
-      const [, spell] = override.match(/system\.spells\.(spell\d)\.override/) || [];
-      if ( spell ) {
-        html.find(`.spell-max[data-level="${spell}"]`).attr("data-tooltip", "DND5E.ActiveEffectOverrideWarning");
-      }
+    if ( spellOverrides.size ) {
+      html.find(".spell-max").each((i, el) => {
+        if ( !spellOverrides.has(el.dataset.level) ) return;
+        el.dataset.tooltip = "DND5E.ActiveEffectOverrideWarning";
+      });
     }
   }
 
@@ -1208,6 +1229,22 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
     const li = event.currentTarget.closest(".item");
     const item = this.actor.items.get(li.dataset.itemId);
     return item.sheet.render(true);
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Handle toggling the masterworked state of an Owned Item within the Actor.
+   * @param {Event} event        The triggering click event.
+   * @returns {Promise<Item5e>}  Item with the updates applied.
+   * @protected
+   */
+  _onToggleItemMasterworked(event) {
+    event.preventDefault();
+    const itemId = event.currentTarget.closest(".item").dataset.itemId;
+    const item = this.actor.items.get(itemId);
+    const attr = "system.masterworked";
+    return item.update({[attr]: !foundry.utils.getProperty(item, attr)});
   }
 
   /* -------------------------------------------- */

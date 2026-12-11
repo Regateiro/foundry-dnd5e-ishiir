@@ -1611,12 +1611,13 @@ export default class Item5e extends SystemDocumentMixin(Item) {
     const roll = await new Roll(rollConfig.formula, rollConfig.data).roll({async: true});
 
     if ( rollConfig.chatMessage ) {
+      // `rollMode` is an option of `Roll#toMessage`, not message data, and the flags must be a
+      // dotted top-level key so they survive the merge into the chat message.
       await roll.toMessage({
         speaker: ChatMessage.getSpeaker({actor: this.actor}),
         flavor: `${this.name} - ${game.i18n.localize("DND5E.OtherFormula")}`,
-        rollMode: game.settings.get("core", "rollMode"),
-        messageData: {"flags.dnd5e.roll": {type: "other", itemId: this.id, itemUuid: this.uuid}}
-      });
+        "flags.dnd5e.roll": {type: "other", itemId: this.id, itemUuid: this.uuid}
+      }, {rollMode: game.settings.get("core", "rollMode")});
     }
 
     /**
@@ -1719,7 +1720,9 @@ export default class Item5e extends SystemDocumentMixin(Item) {
     const actorRollData = this.actor.getRollData({ deterministic });
     const rollData = {
       ...actorRollData,
-      item: this.toObject().system
+      // Serialize only the system data rather than the entire item (description HTML, effects,
+      // advancement…), which `toObject()` would deep-clone on every call.
+      item: this.system.toObject()
     };
 
     // Include an ability score modifier if one exists

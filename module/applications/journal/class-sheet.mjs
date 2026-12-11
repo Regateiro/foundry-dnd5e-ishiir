@@ -52,11 +52,17 @@ export default class JournalClassPageSheet extends JournalPageSheet {
     };
 
     context.advancement = this._getAdvancement(linked);
-    context.enriched = await this._getDescriptions(context.document);
-    context.table = await this._getTable(linked);
-    context.optionalTable = await this._getOptionalTable(linked);
-    context.features = await this._getFeatures(linked);
-    context.optionalFeatures = await this._getFeatures(linked, true);
+    // These five preparations are independent, so run them concurrently rather than serializing
+    // their compendium lookups and template enrichment.
+    [
+      context.enriched, context.table, context.optionalTable, context.features, context.optionalFeatures
+    ] = await Promise.all([
+      this._getDescriptions(context.document),
+      this._getTable(linked),
+      this._getOptionalTable(linked),
+      this._getFeatures(linked),
+      this._getFeatures(linked, true)
+    ]);
     context.subclasses?.sort((lhs, rhs) => lhs.name.localeCompare(rhs.name));
 
     return context;

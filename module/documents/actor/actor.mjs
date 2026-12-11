@@ -145,7 +145,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     let originalSaves = null;
     let originalSkills = null;
     if ( this.isPolymorphed ) {
-      const transformOptions = flags.transformOptions;
+      const transformOptions = flags.transformOptions ?? {};
       const original = game.actors?.get(flags.originalActor);
       if ( original ) {
         if ( transformOptions.mergeSaves ) originalSaves = original.system.abilities;
@@ -160,7 +160,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     this._prepareAbilities(rollData, globalBonuses, checkBonus, originalSaves);
     this._prepareSkills(rollData, globalBonuses, checkBonus, originalSkills);
     this._prepareTools(rollData, globalBonuses, checkBonus);
-    this._prepareArmorClass();
+    this._prepareArmorClass(rollData);
     this._prepareEncumbrance();
     this._prepareHitPoints(rollData);
     this._prepareInitiative(rollData, checkBonus);
@@ -399,8 +399,10 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
         skl.value = Math.max(skl.value, originalSkills[id].value);
       }
 
-      // Compute modifier
-      const checkBonusAbl = simplifyBonus(ability?.bonuses?.check, bonusData);
+      // Compute modifier. The ability's own check bonus was already resolved by
+      // `_prepareAbilities` (where `abl.checkBonus` is that bonus plus the global one), so reuse it
+      // rather than re-parsing the formula roll data for every skill.
+      const checkBonusAbl = Number.isFinite(ability?.checkBonus) ? ability.checkBonus - checkBonus : 0;
       skl.bonus = baseBonus + checkBonus + checkBonusAbl + skillBonus;
       skl.mod = ability?.mod ?? 0;
       skl.prof = new Proficiency(this.system.attributes.prof, skl.value, roundDown);
@@ -441,7 +443,8 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
       // Jack of All Trades.
       else if ( flags.jackOfAllTrades && (tool.value < 0.5) ) tool.value = 0.5;
 
-      const checkBonusAbl = simplifyBonus(ability?.bonuses?.check, bonusData);
+      // Reuse the ability check bonus resolved by `_prepareAbilities` (see `_prepareSkills`).
+      const checkBonusAbl = Number.isFinite(ability?.checkBonus) ? ability.checkBonus - checkBonus : 0;
       tool.bonus = baseBonus + checkBonus + checkBonusAbl;
       tool.mod = ability?.mod ?? 0;
       tool.prof = new Proficiency(this.system.attributes.prof, tool.value, roundDown);
@@ -455,8 +458,12 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
   /**
    * Prepare a character's AC value from their equipped armor and shield.
    * Mutates the value of the `system.attributes.ac` object.
+   *
+   * @param {object} rollData  Roll data produced by the current `prepareDerivedData` pass. Reused
+   *                           rather than rebuilt, since `getRollData` deep-clones the actor's
+   *                           attributes on every call.
    */
-  _prepareArmorClass() {
+  _prepareArmorClass(rollData) {
     const ac = this.system.attributes.ac;
 
     // Apply automatic migrations for older data structures
@@ -469,14 +476,23 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
 
     // Identify Equipped Items
     const armorTypes = new Set(Object.keys(CONFIG.DND5E.armorTypes));
-    const {armors, shields} = this.itemTypes.equipment.reduce((obj, equip) => {
+    const {armors, shields} = this.items.reduce((obj, equip) => {
+      if ( equip.type !== "equipment" ) return obj;
       const armor = equip.system.armor;
       if ( !equip.system.equipped || !armorTypes.has(armor?.type) ) return obj;
       if ( armor.type === "shield" ) obj.shields.push(equip);
       else obj.armors.push(equip);
       return obj;
     }, {armors: [], shields: []});
-    const rollData = this.getRollData({ deterministic: true });
+
+    // Reuse the roll data from the current preparation pass with a numeric `prof` (AC formulas
+    // cannot handle the `Proficiency` object) and a shallow copy of `attributes` so replacing
+    // `ac` below does not leak into the other preparation steps.
+    const acRollData = {
+      ...rollData,
+      prof: rollData.prof instanceof Proficiency ? rollData.prof.flat : rollData.prof,
+      attributes: {...rollData.attributes}
+    };
 
     // Determine base AC
     switch ( ac.calc ) {
@@ -505,15 +521,15 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
         }
         else ac.dex = this.system.abilities.dex?.mod ?? 0;
 
-        rollData.attributes.ac = ac;
+        acRollData.attributes.ac = ac;
         try {
-          const replaced = Roll.replaceFormulaData(formula, rollData);
+          const replaced = Roll.replaceFormulaData(formula, acRollData);
           ac.base = Roll.safeEval(replaced);
         } catch(err) {
           this._preparationWarnings.push({
             message: game.i18n.localize("DND5E.WarnBadACFormula"), link: "armor", type: "error"
           });
-          const replaced = Roll.replaceFormulaData(CONFIG.DND5E.armorClasses.default.formula, rollData);
+          const replaced = Roll.replaceFormulaData(CONFIG.DND5E.armorClasses.default.formula, acRollData);
           ac.base = Roll.safeEval(replaced);
         }
         break;
@@ -529,7 +545,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     }
 
     // Compute total AC and return
-    ac.bonus = simplifyBonus(ac.bonus, rollData);
+    ac.bonus = simplifyBonus(ac.bonus, acRollData);
     ac.value = ac.base + ac.shield + ac.bonus + ac.cover;
   }
 
@@ -979,16 +995,22 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     // Update the amount of damage left to apply after temp HP is deducted
     damage -= (oldTHP - newTHP);
 
-    // Determine hp amount to trigger fortitude points
-    const hpThreshold = Math.max(Math.ceil(hp.max * game.settings.get("dnd5e", "fortitudePointsThreshold") / 100), 1);
+    // Determine hp amount to trigger fortitude points. `hp.max` is nullable for characters without a
+    // class, in which case the pool has no upper bound and the fortitude threshold is disabled
+    // (otherwise the clamp below would collapse the actor's remaining HP to zero).
+    const tmpMax = parseInt(hp.tempmax) || 0;
+    const hpMax = hp.max ?? 0;
+    const hpCeiling = hpMax ? Math.max(0, hpMax + tmpMax) : Infinity;
+    const hpThreshold = hpMax
+      ? Math.max(Math.ceil(hpMax * game.settings.get("dnd5e", "fortitudePointsThreshold") / 100), 1)
+      : 0;
 
     // Apply damage to HP up to the FP threshold
-    const tmpMax = parseInt(hp.tempmax) || 0;
     const oldHP = hp.value;
     const protectBelowThresholdHP = (oldHP < hpThreshold) && (amount > 0);
     const upperHP = protectBelowThresholdHP
       ? oldHP
-      : Math.clamped(oldHP - damage, Math.min(hpThreshold, oldHP), Math.max(0, hp.max + tmpMax));
+      : Math.clamped(oldHP - damage, Math.min(hpThreshold, oldHP), hpCeiling);
     // Update the amount of damage left to apply after HP is deducted
     damage -= (oldHP - upperHP);
 
@@ -1002,7 +1024,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     // Apply damage to HP below the FP threshold
     const newHP = (protectBelowThresholdHP && damage === 0)
       ? oldHP
-      : Math.clamped(upperHP - damage, 0, Math.max(0, hp.max + tmpMax));
+      : Math.clamped(upperHP - damage, 0, hpCeiling);
     const deltaHP = newHP - oldHP;
     // Update the amount of damage left to apply after HP is deducted
     // (irrelevant at this point since HP is the last to be deducted)
@@ -2256,6 +2278,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    */
   _getRestResourceRecovery({recoverShortRestResources=true, recoverLongRestResources=true}={}) {
     let updates = {};
+    if ( !this.system.resources ) return updates;
     for ( let [k, r] of Object.entries(this.system.resources) ) {
       // Skip resources which do not have a numeric maximum
       if ( !Number.isNumeric(r.max) ) continue;
@@ -2286,6 +2309,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
   _getRestSpellRecovery({recoverPact=true, recoverSpells=true}={}) {
     const spells = this.system.spells;
     let updates = {};
+    if ( !spells ) return updates;
     if ( recoverPact ) {
       const pact = spells.pact;
       updates["system.spells.pact.value"] = pact.override || pact.max;
@@ -2797,7 +2821,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
       const tokens = this.getActiveTokens(true);
       const tokenData = await original.getTokenDocument();
       const tokenUpdates = tokens.map(t => {
-        const update = duplicate(tokenData);
+        const update = foundry.utils.deepClone(tokenData);
         update._id = t.id;
         delete update.x;
         delete update.y;

@@ -462,19 +462,29 @@ export const migrateSceneData = function(scene, migrationData) {
 /* -------------------------------------------- */
 
 /**
+ * Cached promise for the bundled migration icon data. The maps are static files shipped with the
+ * system, so there is no reason to re-fetch them for every compendium pack being migrated.
+ * @type {Promise<object>|null}
+ */
+let migrationDataPromise = null;
+
+/**
  * Fetch bundled data for large-scale migrations.
  * @returns {Promise<object>}  Object mapping original system icons to their core replacements.
  */
-export const getMigrationData = async function() {
-  const data = {};
-  try {
-    const icons = await fetch("systems/dnd5e/json/icon-migration.json");
-    const spellIcons = await fetch("systems/dnd5e/json/spell-icon-migration.json");
-    data.iconMap = {...await icons.json(), ...await spellIcons.json()};
-  } catch(err) {
-    console.warn(`Failed to retrieve icon migration data: ${err.message}`);
-  }
-  return data;
+export const getMigrationData = function() {
+  migrationDataPromise ??= (async () => {
+    const data = {};
+    try {
+      const icons = await fetch("systems/dnd5e/json/icon-migration.json");
+      const spellIcons = await fetch("systems/dnd5e/json/spell-icon-migration.json");
+      data.iconMap = {...await icons.json(), ...await spellIcons.json()};
+    } catch(err) {
+      console.warn(`Failed to retrieve icon migration data: ${err.message}`);
+    }
+    return data;
+  })();
+  return migrationDataPromise;
 };
 
 /* -------------------------------------------- */

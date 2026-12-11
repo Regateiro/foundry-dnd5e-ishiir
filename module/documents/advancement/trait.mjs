@@ -14,7 +14,7 @@ export default class TraitAdvancement extends Advancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       dataModels: {
         configuration: TraitConfigurationData,
         value: TraitValueData
@@ -27,7 +27,7 @@ export default class TraitAdvancement extends Advancement {
         config: TraitConfig,
         flow: TraitFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

@@ -11,7 +11,7 @@ export default class ItemChoiceAdvancement extends ItemGrantAdvancement {
 
   /** @inheritdoc */
   static get metadata() {
-    return foundry.utils.mergeObject(super.metadata, {
+    return this._cachedMetadata(() => foundry.utils.mergeObject(super.metadata, {
       dataModels: {
         configuration: ItemChoiceConfigurationData
       },
@@ -24,7 +24,7 @@ export default class ItemChoiceAdvancement extends ItemGrantAdvancement {
         config: ItemChoiceConfig,
         flow: ItemChoiceFlow
       }
-    });
+    }));
   }
 
   /* -------------------------------------------- */

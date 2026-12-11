@@ -3,6 +3,23 @@ import AdvancementFlow from "../../applications/advancement/advancement-flow.mjs
 import BaseAdvancement from "../../data/advancement/base-advancement.mjs";
 
 /**
+ * Cache of built advancement metadata, keyed by the advancement class. Replaced wholesale by
+ * {@link clearMetadataCache} once translations are available.
+ * @type {WeakMap<typeof Advancement, object>}
+ */
+let metadataCache = new WeakMap();
+
+/**
+ * Clear the cached advancement metadata.
+ *
+ * Metadata includes localized titles and hints, so a metadata object built before `i18nInit` would
+ * otherwise keep the raw translation keys for the rest of the session.
+ */
+export function clearMetadataCache() {
+  metadataCache = new WeakMap();
+}
+
+/**
  * Error that can be thrown during the advancement update preparation process.
  */
 class AdvancementError extends Error {
@@ -75,7 +92,7 @@ export default class Advancement extends BaseAdvancement {
    * @type {AdvancementMetadata}
    */
   static get metadata() {
-    return {
+    return this._cachedMetadata(() => ({
       order: 100,
       icon: "icons/svg/upgrade.svg",
       title: game.i18n.localize("DND5E.AdvancementTitle"),
@@ -86,7 +103,26 @@ export default class Advancement extends BaseAdvancement {
         config: AdvancementConfig,
         flow: AdvancementFlow
       }
-    };
+    }));
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Memoize the metadata produced by an advancement class.
+   *
+   * Metadata objects are immutable descriptions of an advancement type, but building them allocates
+   * a new object (and, for many types, a new `Set` plus a localization lookup and a `mergeObject`
+   * of the parent metadata). The advancement manager reads them once per level per advancement, so
+   * they are cached per class rather than rebuilt on every access.
+   *
+   * @param {() => AdvancementMetadata} build  Factory used to build the metadata on first access.
+   * @returns {AdvancementMetadata}            The cached metadata for this class.
+   * @protected
+   */
+  static _cachedMetadata(build) {
+    if ( !metadataCache.has(this) ) metadataCache.set(this, build());
+    return metadataCache.get(this);
   }
 
   /* -------------------------------------------- */

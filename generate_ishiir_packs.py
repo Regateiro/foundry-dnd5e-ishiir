@@ -6,22 +6,63 @@ and _key metadata so each file is ready to import.
 """
 
 import json
+import re
 import sys
-from datetime import datetime
 from pathlib import Path
 
 # Output directory for pack files
 PACKS_FOLDER = Path("./packs/src")
 
+# Repository manifest used to derive the versions stamped on packs
+SYSTEM_JSON = Path(__file__).resolve().parent / "system.json"
+
+
+def _load_default_stats() -> dict:
+    """Build the metadata injected into every written file from `system.json`.
+
+    Fallbacks are used when the manifest lacks optional fields so the script
+    still produces valid metadata.
+
+    @returns The `_stats` dictionary to stamp on each generated file
+    """
+    try:
+        with open(SYSTEM_JSON, "r", encoding="utf-8") as fd:
+            system = json.load(fd)
+    except (OSError, json.JSONDecodeError) as err:
+        raise RuntimeError(f"Unable to read {SYSTEM_JSON}: {err}") from err
+
+    if not isinstance(system, dict):
+        raise RuntimeError(
+            f"Unexpected content in {SYSTEM_JSON}: expected a JSON object"
+        )
+
+    version = system.get("version")
+    if not version:
+        raise RuntimeError(f"{SYSTEM_JSON} does not define a version")
+
+    # Packs are built against the minimum supported core version (V10), which is the only target
+    # this system supports.
+    core_version = "10.303"
+    minimum = str(system.get("compatibility", {}).get("minimum", "") or "")
+    stripped = re.sub(r"[^0-9.]", "", minimum).strip(".")
+    if stripped:
+        core_version = stripped
+
+    # Deterministic timestamps so regenerating unchanged content is a no-op
+    created_time = 1777072572464
+
+    return {
+        "systemId": "dnd5e",
+        "systemVersion": version,
+        "coreVersion": core_version,
+        "createdTime": created_time,
+        "modifiedTime": created_time,
+        "lastModifiedBy": "dnd5ebuilder0000",
+    }
+
+
 # Metadata injected into every written file
-DEFAULT_STATS = {
-    "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
-    "coreVersion": "10.303",
-    "createdTime": 1777072572464,
-    "modifiedTime": int(datetime.timestamp(datetime.now()) * 1000),
-    "lastModifiedBy": "dnd5ebuilder0000",
-}
+DEFAULT_STATS = _load_default_stats()
 
 # Maps pack categories to their output folders
 PACKS = {
@@ -54,7 +95,22 @@ def _import(src: str) -> None:
         pack_folder.mkdir(parents=True, exist_ok=True)
 
     with open(src, "r", encoding="utf-8") as fd:
-        data = json.load(fd)
+        try:
+            data = json.load(fd)
+        except json.JSONDecodeError as err:
+            raise RuntimeError(f"Invalid JSON in {src}: {err}") from err
+
+    if not isinstance(data, dict):
+        raise RuntimeError(
+            f"Unexpected payload in {src}: expected an object, "
+            f"got {type(data).__name__}"
+        )
+
+    missing = [pack for pack in PACKS if pack not in data]
+    if missing:
+        raise RuntimeError(
+            f"Unexpected payload in {src}: missing keys {', '.join(missing)}"
+        )
 
     for pack, pack_folder in PACKS.items():
         for pack_data in data[pack]:

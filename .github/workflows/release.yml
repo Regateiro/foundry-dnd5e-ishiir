@@ -85,6 +85,11 @@ jobs:
       run: npm ci
 
 
+    # Lint before building so style errors block the release
+    - name: Lint
+      run: npm run lint
+
+
     # Run our `build` script
     - name: Build All
       run: |

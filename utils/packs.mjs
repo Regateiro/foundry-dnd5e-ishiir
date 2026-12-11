@@ -110,7 +110,7 @@ function cleanPackEntry(data, { clearSourceId=true }={}) {
   if ( data.system?.range?.value === 0 ) data.system.range.value = null;
   if ( data.system?.range?.long === 0 ) data.system.range.long = null;
   if ( data.system?.uses?.value === 0 ) data.system.uses.value = null;
-  if ( data.system?.uses?.max === "0" ) data.system.duration.value = "";
+  if ( data.system?.uses?.max === "0" ) data.system.uses.max = "";
   if ( data.system?.save?.dc === 0 ) data.system.save.dc = null;
   if ( data.system?.capacity?.value === 0 ) data.system.capacity.value = null;
   if ( data.system?.strength === 0 ) data.system.strength = null;
@@ -189,12 +189,18 @@ async function cleanPacks(packName, entryName) {
   for ( const folder of folders ) {
     logger.info(`Cleaning pack ${folder.name}`);
     for await ( const src of _walkDir(path.join(PACK_SRC, folder.name)) ) {
-      const json = JSON.parse(await readFile(src, { encoding: "utf8" }));
+      const existing = await readFile(src, { encoding: "utf8" });
+      const json = JSON.parse(existing);
       if ( entryName && (entryName !== json.name.toLowerCase()) ) continue;
       cleanPackEntry(json);
       if ( !json._id ) json._id = await determineId(json, folder.name);
+      const cleaned = `${JSON.stringify(json, null, 2)}\n`;
+
+      // Skip the rewrite when cleaning wouldn't change anything
+      if ( cleaned === existing ) continue;
+
       fs.rmSync(src, { force: true });
-      writeFile(src, `${JSON.stringify(json, null, 2)}\n`, { mode: 0o664 });
+      writeFile(src, cleaned, { mode: 0o664 });
     }
   }
 }
@@ -203,6 +209,35 @@ async function cleanPacks(packName, entryName) {
 /* ----------------------------------------- */
 /*  Compile Packs
 /* ----------------------------------------- */
+
+/**
+ * Determine whether a compiled pack is newer than every file in its source directory.
+ * @param {string} src   Path to the pack's source directory.
+ * @param {string} dest  Path to the compiled pack.
+ * @returns {boolean}    `true` if the destination exists and no source file is newer.
+ */
+function _isPackUpToDate(src, dest) {
+  if ( !fs.existsSync(dest) ) return false;
+  const destTime = fs.statSync(dest).mtimeMs;
+
+  /**
+   * Recursively find the most recent modification time within a directory. Directory mtimes are
+   * included so that deleting a source file also invalidates the compiled pack.
+   * @param {string} directoryPath  Directory to scan.
+   * @returns {number}              Newest modification timestamp, 0 when empty.
+   */
+  function _newestMtime(directoryPath) {
+    let newest = fs.statSync(directoryPath).mtimeMs;
+    for ( const entry of fs.readdirSync(directoryPath, { withFileTypes: true }) ) {
+      const entryPath = path.join(directoryPath, entry.name);
+      if ( entry.isDirectory() ) newest = Math.max(newest, _newestMtime(entryPath));
+      else if ( entry.isFile() ) newest = Math.max(newest, fs.statSync(entryPath).mtimeMs);
+    }
+    return newest;
+  }
+
+  return destTime > _newestMtime(src);
+}
 
 /**
  * Compile the source JSON files into compendium packs.
@@ -222,6 +257,13 @@ async function compilePacks(packName, options={}) {
   for ( const folder of folders ) {
     const src = path.join(PACK_SRC, folder.name);
     const dest = path.join(PACK_DEST, `${folder.name}${options.nedb ? ".db" : ""}`);
+
+    // Skip packs whose compiled output is already up to date
+    if ( _isPackUpToDate(src, dest) ) {
+      logger.info(`Skipping pack ${folder.name} (up to date)`);
+      continue;
+    }
+
     logger.info(`Compiling pack ${folder.name}`);
     await compilePack(src, dest, { nedb: options.nedb, recursive: true, log: true, transformEntry: cleanPackEntry });
   }

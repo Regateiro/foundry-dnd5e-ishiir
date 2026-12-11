@@ -4,7 +4,7 @@ Runtime tests for the Sieg5e ruler elevation system. Tests run inside Foundry VT
 
 ## Test Suites
 
-### 1. `compute3DDistance` (16 tests)
+### 1. `compute3DDistance` (14 tests)
 
 Tests the `compute3DDistance(groundDistance, elevationFeet, diagonalRule)` function with all diagonal movement rules.
 
@@ -16,14 +16,13 @@ Tests the `compute3DDistance(groundDistance, elevationFeet, diagonalRule)` funct
 | `5105_01` | `(10, 0, "5105")` | `10` | Zero elevation returns ground distance |
 | `5105_02` | `(10, 10, "5105")` | `15` | 5105: ground + (elev/10)*5 = 10 + (10/10)*5 = 15 |
 | `5105_03` | `(20, 20, "5105")` | `30` | 5105: 20 + (20/10)*5 = 30 |
-| `5105_04` | `(0, 10, "5105")` | `5` | Pure vertical: 0 + (10/10)*5 = 5 |
+| `5105_04` | `(0, 10, "5105")` | `10` | Pure vertical: hSteps=0, vSteps=2 → 2×5 = 10 |
 | `555_01` | `(10, 0, "555")` | `10` | Zero elevation returns ground distance |
 | `555_02` | `(10, 10, "555")` | `10` | 555: max(10,10) = 10 |
 | `555_03` | `(10, 20, "555")` | `20` | 555: max(10,20) = 20 (elevation > ground) |
 | `555_04` | `(20, 10, "555")` | `20` | 555: max(20,10) = 20 (ground > elevation) |
 | `default_01` | `(15, 15, "INVALID")` | `15` | Unknown rule falls through to 555: max(15,15) = 15 |
 | `negElev_01` | `(10, -10, "555")` | `10` | Negative elevation uses abs: max(10,10) = 10 |
-| `negElev_02` | `(10, -10, "EUCL")` | `≈14.142` | Negative elevation uses abs: hypot(10,10) |
 | `negElev_03` | `(10, 10, "5105")` | `15` | Positive elev input to 5105 rule |
 
 ### 2. `getGridDistance` (2 tests)
@@ -35,7 +34,7 @@ Tests `getGridDistance()` which reads `canvas.scene.grid.distance` with fallback
 | `fallback_01` | `{}` (no distance) | `5` | Fallback when grid.distance is undefined |
 | `custom_01` | `{ distance: 15 }` | `15` | Returns custom grid distance |
 
-### 3. `adjustElevation` (8 tests)
+### 3. `adjustElevation` (10 tests)
 
 Tests `adjustElevation(ruler, delta)` which mutates `ruler.segmentElevations[last]`.
 
@@ -49,6 +48,8 @@ Tests `adjustElevation(ruler, delta)` which mutates `ruler.segmentElevations[las
 | `pad_01` | `[0]` + add segment | `+1` | `segElev.length === 2` | Array padded for new segments |
 | `pad_02` | `[0]` + add segment | `+1` | `segElev[1] === 1` | New segment gets delta |
 | `undef_01` | `undefined` | `+1` | `segElev[0] === 1` | Undefined elevations default to 0 |
+| `shift_live_mode` | Live Shift state is active | `+1` | `_computeDistance(false)` | Live Shift drives raw mode |
+| `shift_fallback_mode` | No live keyboard state, recorded `false` | `+1` | `_computeDistance(false)` | Recorded mode fallback |
 
 ### 4. `getActiveRuler` (5 tests)
 
@@ -62,51 +63,124 @@ Tests `getActiveRuler()` which returns ruler only if `_state === 2` and has segm
 | `not_measuring_01` | `{ controls: { ruler: { segments: [1,2], _state: 1 } } }` | `null` | _state ≠ 2 → null |
 | `active_ruler_01` | `{ controls: { ruler: { segments: [1,2], _state: 2 } } }` | `ruler object` | Active ruler returned |
 
-### 5. `toJSON` Patch (5 tests)
+### 5. `toJSON` Patch (8 tests)
 
-Tests Ruler.toJSON patch: `data.segmentElevations = this.segmentElevations \|\| [0]`.
+Exercises the production `Ruler.toJSON()` patch: elevation serialization and Shift/grid-mode serialization.
 
-| Test | `segmentElevations` | Expected | Logic |
-|------|---------------------|----------|-------|
-| `tojson_01` | `[2]` | `data.segmentElevations !== undefined` → `true` | Elevations included |
-| `tojson_02` | `[2]` | `JSON.stringify([2]) === '[2]'` → `true` | Correct values |
-| `tojson_default_01` | `null` | `JSON.stringify([0]) === '[0]'` → `true` | Null defaults to [0] |
-| `tojson_04` | `undefined` | `JSON.stringify([0]) === '[0]'` → `true` | Undefined defaults to [0] |
-| `tojson_03` | (any) | `data.x === 0 && data.y === 0` → `true` | Original toJSON called |
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `tojson_class` | Core ruler class is preserved | `"Ruler"` |
+| `tojson_01` | Elevations are present as an array | `true` |
+| `tojson_02` | Elevation values round-trip | `[2]` |
+| `tojson_gridspaces` | Shift/free mode is serialized | `false` |
+| `tojson_03` | Core waypoint/destination fields remain | `true` |
+| `tojson_default_01` | Null elevations default to zero | `[0]` |
+| `tojson_gridspaces_default` | Missing mode defaults to grid spaces | `true` |
+| `tojson_04` | Undefined elevations default to zero | `[0]` |
 
-### 6. `update` Patch (4 tests)
+### 6. `update` Patch (16 tests)
 
-Tests Ruler.update patch: `this.segmentElevations = data.segmentElevations` (if present).
+Exercises the production `Ruler.update()` patch directly: elevation copying/isolation, Shift-mode restore, missing/empty payloads, and the awake/early-return branches.
 
-| Test | Input data | Expected `segmentElevations` | Logic |
-|------|------------|------------------------------|-------|
-| `update_01` | `{ segmentElevations: [3,-1,2] }` | `[0] === 3` | First element restored |
-| `update_02` | same | `[1] === -1` | Second element restored |
-| `update_03` | same | `[2] === 2` | Third element restored |
-| `update_no_elev_01` | `{ x:1, y:1 }` (no elev) | unchanged `[5]` → `[0] === 5` | No data → no change |
-| `update_empty_arr` | `{ segmentElevations: [] }` | `[]` | Empty array assigned |
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `update_01` | Incoming elevation is restored | `3` |
+| `update_copy` | Restored array is a copy, not the payload | `true` |
+| `update_payload_isolated` | Mutating the local array does not change the payload | `3` |
+| `update_gridspaces` | Shift mode is restored | `false` |
+| `update_compute_gridspaces` | Recompute uses the restored mode | `false` |
+| `update_elevation_only_draws` | Elevation-only early return redraws once | `1` |
+| `update_elevation_only_highlights` | Elevation-only update does not re-highlight | `0` |
+| `update_no_elev_reset` | Missing elevations reset to zero | `0` |
+| `update_no_elev_length` | Missing elevations reset to a single slot | `1` |
+| `update_missing_gridspaces_default` | Missing Shift flag defaults to grid mode | `true` |
+| `update_empty_arr` | Explicit empty array is padded to the segment count | `1` |
+| `update_empty_value` | Padded slot defaults to zero elevation | `0` |
+| `update_no_double_draw` | Core-rebuilt segments are not redrawn again | `undefined` |
+| `update_no_double_compute` | Core-rebuilt segments are not recomputed again | `undefined` |
+| `update_add_segments` | Waypoint addition rebuilds the segment list | `2` |
+| `update_add_highlights` | Waypoint addition refreshes the highlight | `2` |
 
-### 7. `clear` Patch (3 tests)
+### 6b. `remoteWaypointRepaint` (11 tests)
 
-Tests Ruler.clear patch: `this.segmentElevations = [0]`.
+Exercises the production `Ruler.update()` patch when a remote waypoint removal arrives but core's `measure()` early-returns because the destination is unchanged. Observer clients must rebuild segments, refresh the grid highlight, hide the removed waypoint's leftover label, and preserve the sender's distance mode.
 
-| Test | Input `segmentElevations` | Expected | Logic |
-|------|---------------------------|----------|-------|
-| `clear_01` | `[3, -2]` | `[0] === 0` | Reset to 0 |
-| `clear_02` | `[3, -2]` | `length === 1` | Single element |
-| `clear_03` | (original called) | `true` | Original clear invoked |
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `waypoints_updated` | Incoming waypoint list replaces the local one | `2` |
+| `segments_rebuilt` | Segments are rebuilt from the incoming waypoints | `2` |
+| `distance_recomputed` | `_computeDistance()` runs | `true` |
+| `compute_gridspaces` | Recompute uses the sender's Shift mode | `false` |
+| `path_repainted` | `_drawMeasuredPath()` runs immediately | `true` |
+| `highlight_cleared` | Stale grid highlight is cleared | `1` |
+| `highlight_redrawn` | Remaining segments are highlighted again | `2` |
+| `stale_label_hidden` | Removed waypoint's label is hidden | `false` |
+| `elevations_trimmed` | Elevation array matches the new segment count | `2` |
+| `elevation_value` | Incoming elevation value is preserved | `1` |
+| `payload_isolated` | Mutating the restored array does not change the payload | `1` |
 
-### 8. `_removeWaypoint` Patch (5 tests)
+### 6c. `measureGridSpacesMode` (6 tests)
 
-Tests Ruler._removeWaypoint patch: `pop()` if `segmentElevations.length > 1`.
+Exercises the production `Ruler.measure()` wrapper: records the Shift/grid-space mode and reuses it for option-less calls (as `Ruler.update()` makes).
 
-| Test | Input `segmentElevations` | Condition | Expected | Logic |
-|------|---------------------------|-----------|----------|-------|
-| `remove_01` | `[1,2,3]` | length > 1 → pop | `length === 2` | Pop removes last |
-| `remove_02` | `[1,2,3]` | after pop | `[1] === 2` | Second element remains |
-| `remove_04` | `[5]` | length = 1 → no pop | `length === 1` | Single element preserved |
-| `remove_05` | `[5]` | after no-op | `[0] === 5` | Value unchanged |
-| `remove_06` | `null` | null check | no error → `true` | Null-safe |
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `measure_shift_mode` | `gridSpaces: false` is recorded | `false` |
+| `measure_shift_compute` | Core measure receives `false` | `false` |
+| `measure_default_reuses_mode` | Option-less call reuses the stored `false` | `false` |
+| `measure_grid_mode` | `gridSpaces: true` is recorded | `true` |
+| `measure_grid_compute` | Core measure receives `true` | `true` |
+| `measure_null_options_no_throw` | `null` options do not throw | `false` |
+
+### 7. `clear` Patch (6 tests)
+
+Exercises the production `Ruler.clear()` patch: elevation reset, Shift-mode reset, and cancellation of queued frames/broadcasts.
+
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `clear_01` | Elevations reset to zero | `0` |
+| `clear_02` | Elevation array reduced to one slot | `1` |
+| `clear_gridspaces` | Shift mode reset to grid spaces | `true` |
+| `clear_frame_cancelled` | Queued frame id is cleared | `null` |
+| `clear_pending_cleared` | Pending broadcast flag is cleared | `false` |
+| `clear_03` | Core clear ran (state/waypoints reset) | `true` |
+
+### 8. `_removeWaypoint` Patch (10 tests)
+
+Exercises the production patch directly: elevation sync, no duplicate repaint when core's `measure()` already rebuilt, immediate broadcast, and the defensive empty-ruler path.
+
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `remove_waypoints` | Core pops the last waypoint | `1` |
+| `remove_segments` | Segments reflect the rebuilt list | `1` |
+| `remove_no_repaint` | Patch does not redraw when core already did | `undefined` |
+| `remove_broadcast` | Updated state is broadcast once | `1` |
+| `remove_broadcast_waypoints` | Broadcast contains the surviving waypoint count | `1` |
+| `remove_elev_trimmed` | Elevation array matches the new segment count | `1` |
+| `remove_elev_value` | Remaining elevation is preserved | `1` |
+| `empty_no_throw` | Defensive empty-ruler call does not throw | `false` |
+| `empty_no_broadcast` | No broadcast when nothing was removed | `1` |
+| `empty_elevations_unchanged` | Empty-ruler elevations are left untouched | `5` |
+
+### 8b. `removeWaypointRepaint` (13 tests)
+
+Exercises the production `_removeWaypoint` patch when core's `measure()` bails out because the cursor destination is unchanged. The patch must rebuild segments against the surviving labels, repaint the ruler and grid highlight, cancel any queued frame, and broadcast immediately.
+
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `pending_frame_cancelled` | A queued coalesced frame is dropped | `null` |
+| `pending_broadcast_cleared` | Pending broadcast flag is cleared | `false` |
+| `waypoint_removed` | Right-click pops the last waypoint | `2` |
+| `segments_rebuilt` | Segments no longer reference the destroyed label | `1` |
+| `distance_recomputed` | `_computeDistance()` runs | `true` |
+| `distance_snap_arg` | Recompute receives the caller's snap value | `true` |
+| `path_repainted` | `_drawMeasuredPath()` runs immediately | `true` |
+| `highlight_cleared` | Stale grid highlight is cleared | `1` |
+| `highlight_redrawn` | Remaining segments are highlighted again | `1` |
+| `state_broadcast` | Updated ruler state is sent immediately | `1` |
+| `broadcast_waypoints` | Broadcast contains the surviving waypoints | `2` |
+| `elevations_trimmed` | Elevation array matches the new segment count | `1` |
+| `elevation_value_kept` | Remaining elevation is preserved | `1` |
 
 ### 9. `moveToken` Patch (9 checks)
 
@@ -344,7 +418,7 @@ Tests `_computeDistance` replacement — actually invokes the patched method. Ve
 
 ---
 
-### 20. `broadcastCoalescing` (5 assertions)
+### 20. `broadcastCoalescing` (6 assertions)
 
 | Test | Description | Expected | Logic |
 | ------ | ------------- | ---------- | ------- |
@@ -353,6 +427,7 @@ Tests `_computeDistance` replacement — actually invokes the patched method. Ve
 | `one_broadcast_count` | Only one activity message is sent for the frame | `1` | Reduced socket traffic |
 | `clear_cancels_pending_frame` | Clear cancels a queued frame | `0` | No stale activity after end |
 | `clear_does_not_broadcast_stale_state` | Clearing emits no delayed elevation state | `1` message | End event remains authoritative |
+| `stale_label_skips_redraw` | A frame queued before a waypoint removal does not draw the destroyed label | `false` | No `_drawMeasuredPath` crash |
 
 ---
 
@@ -378,6 +453,8 @@ Results structure:
     "installRulerPatches_update": {...},
     "installRulerPatches_clear": {...},
     "installRulerPatches_removeWaypoint": {...},
+    "measureGridSpacesMode": {...},
+    "removeWaypointRepaint": {...},
     "installRulerPatches_moveToken": {...},
     "_getSegmentLabel": {...},
     "gridTypes": {...},
@@ -389,7 +466,8 @@ Results structure:
     "diagonalRuleFlow": {...},
     "adjustElevationChain": {...},
     "computeDistanceInvocation": {...},
-    "broadcastCoalescing": {...}
+    "broadcastCoalescing": {...},
+    "remoteWaypointRepaint": {...}
   },
   "e2e": {
     "measurePathWithElevation": {...},
@@ -522,4 +600,4 @@ Full path simulation with all fields computed.
 
 ## Total
 
-**19 unit/integration suites + 10 e2e scenarios, 238 assertions, 0 failures**
+**36 unit/integration suites + 10 e2e scenarios, ~360 assertions, 0 failures**

@@ -291,6 +291,10 @@ export default class D20Roll extends Roll {
     // Customize the modifier
     if ( form.ability?.value ) {
       const abl = this.data.abilities[form.ability.value];
+      if ( !abl ) {
+        console.warn(`Invalid ability "${form.ability.value}" selected for roll configuration`);
+        return this;
+      }
       this.terms = this.terms.flatMap(t => {
         if ( t.term === "@mod" ) return new NumericTerm({number: abl.mod});
         if ( t.term === "@abilityCheckBonus" ) {

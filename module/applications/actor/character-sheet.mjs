@@ -304,20 +304,6 @@ export default class ActorSheet5eCharacter extends ActorSheet5e {
    * @returns {Promise<Item5e>}  Item with the updates applied.
    * @private
    */
-  _onToggleItemMasterworked(event) {
-    event.preventDefault();
-    const itemId = event.currentTarget.closest(".item").dataset.itemId;
-    const item = this.actor.items.get(itemId);
-    const attr = "system.masterworked";
-    return item.update({[attr]: !foundry.utils.getProperty(item, attr)});
-  }
-
-  /**
-   * Handle toggling the state of an Owned Item within the Actor.
-   * @param {Event} event        The triggering click event.
-   * @returns {Promise<Item5e>}  Item with the updates applied.
-   * @private
-   */
   _onToggleItem(event) {
     event.preventDefault();
     const itemId = event.currentTarget.closest(".item").dataset.itemId;

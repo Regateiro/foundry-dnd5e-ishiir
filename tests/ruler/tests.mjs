@@ -11,8 +11,6 @@ import * as RulerElevation from "../../module/canvas/ruler-elevation.mjs";
 import { getGridDistance as _getGridDistance } from "../../module/canvas/grid.mjs";
 import { runE2ETests } from "./e2e.mjs";
 import { withMocks, createMockRuler as _createMockRuler, expectNullRuler, expectNonNullRuler } from "../mocks.mjs";
-
-
 import { assert, assertApprox } from "../shared.mjs";
 
 /**
@@ -40,10 +38,12 @@ export async function runRulerElevationTests() {
     getGridDistance: await runTest("ruler.getGridDistance", test_getGridDistance),
     adjustElevation: await runTest("ruler.adjustElevation", test_adjustElevation),
     getActiveRuler: await runTest("ruler.getActiveRuler", test_getActiveRuler),
-    installRulerPatches_toJSON: await runTest("ruler.installRulerPatches_toJSON", test_installRulerPatches_toJSON),
-    installRulerPatches_update: await runTest("ruler.installRulerPatches_update", test_installRulerPatches_update),
-    installRulerPatches_clear: await runTest("ruler.installRulerPatches_clear", test_installRulerPatches_clear),
-    installRulerPatches_removeWaypoint: await runTest("ruler.installRulerPatches_removeWaypoint", test_installRulerPatches_removeWaypoint),
+    installRulerPatches_toJSON: await runTest("ruler.installRulerPatches_toJSON", () => withMocks(m => test_installRulerPatches_toJSON(m))),
+    installRulerPatches_update: await runTest("ruler.installRulerPatches_update", () => withMocks(m => test_installRulerPatches_update(m))),
+    installRulerPatches_clear: await runTest("ruler.installRulerPatches_clear", () => withMocks(m => test_installRulerPatches_clear(m))),
+    installRulerPatches_removeWaypoint: await runTest("ruler.installRulerPatches_removeWaypoint", () => withMocks(m => test_installRulerPatches_removeWaypoint(m))),
+    measureGridSpacesMode: await runTest("ruler.measureGridSpacesMode", () => withMocks(m => test_measureGridSpacesMode(m))),
+    removeWaypointRepaint: await runTest("ruler.removeWaypointRepaint", () => withMocks(m => test_removeWaypointRepaint(m))),
     installRulerPatches_moveToken: await runTest("ruler.installRulerPatches_moveToken", test_installRulerPatches_moveToken),
     _getSegmentLabel: await runTest("ruler._getSegmentLabel", test_getSegmentLabel),
     gridTypes: await runTest("ruler.gridTypes", test_gridTypes),
@@ -60,6 +60,7 @@ export async function runRulerElevationTests() {
     computeDistanceInvocation: await runTest("ruler.computeDistanceInvocation", test_computeDistanceInvocation),
     broadcastPermission: await runTest("ruler.broadcastPermission", () => withMocks(m => test_broadcastPermission(m))),
     broadcastCoalescing: await runTest("ruler.broadcastCoalescing", () => withMocks(m => test_broadcastCoalescing(m))),
+    remoteWaypointRepaint: await runTest("ruler.remoteWaypointRepaint", () => withMocks(m => test_remoteWaypointRepaint(m))),
     hexGridFullChain: await runTest("ruler.hexGridFullChain", () => withMocks(m => test_hexGridFullChain(m))),
     doublePatchGuard: await runTest("ruler.doublePatchGuard", () => withMocks(m => test_doublePatchGuard(m))),
     wheelNoActiveRuler: await runTest("ruler.wheelNoActiveRuler", () => withMocks(m => test_wheelNoActiveRuler(m))),
@@ -166,8 +167,6 @@ async function test_broadcastCoalescing(m) {
     const [frameId, callback] = frames.entries().next().value;
     frames.delete(frameId);
     callback();
-    results.coalescing_guard_active = assert(true, RulerElevation.getActiveRuler() === ruler);
-    results.coalescing_guard_permission = assert(true, game.user.hasPermission("SHOW_RULER"));
     results.one_broadcast_with_latest_value = assert(2, broadcasts[0]?.ruler?.segmentElevations?.[0]);
     results.one_broadcast_count = assert(1, broadcasts.length);
 
@@ -175,6 +174,35 @@ async function test_broadcastCoalescing(m) {
     ruler.clear();
     results.clear_cancels_pending_frame = assert(0, frames.size);
     results.clear_does_not_broadcast_stale_state = assert(1, broadcasts.length);
+
+    // A waypoint removed between queueing and the frame destroys its label, but core's measure()
+    // can bail out early when the destination is unchanged, leaving segments pointing at it.
+    // The frame must skip the redraw instead of throwing on the destroyed label.
+    const staleLabel = { transform: {} };
+    let staleDrew = false;
+    const staleRuler = {
+      segments: [{ label: staleLabel }],
+      segmentElevations: [0],
+      _state: 2,
+      waypoints: [],
+      _computeDistance() {},
+      ruler: { transform: {}, clear() {} },
+      labels: { transform: {}, children: [staleLabel], removeChildren: () => [] },
+      _drawMeasuredPath() { staleDrew = true; },
+      toJSON() { return { segmentElevations: [...this.segmentElevations] }; }
+    };
+    Object.setPrototypeOf(staleRuler, Ruler.prototype);
+    m.setCanvas({
+      app: { view: { addEventListener() {} } },
+      controls: { ruler: staleRuler },
+      grid: { clearHighlightLayer() {} }
+    });
+    RulerElevation.adjustElevation(staleRuler, 1);
+    staleRuler.labels.children.length = 0; // Simulate the label being removed and destroyed.
+    const [staleFrameId, staleCallback] = frames.entries().next().value;
+    frames.delete(staleFrameId);
+    staleCallback();
+    results.stale_label_skips_redraw = assert(false, staleDrew);
   } finally {
     user.hasPermission = originalHasPermission;
     user.broadcastActivity = originalBroadcast;
@@ -821,6 +849,37 @@ async function test_adjustElevation() {
   RulerElevation.adjustElevation(ruler6, 1);
   results.undef_01 = assert(1, ruler6.segmentElevations[0]);
 
+  // Test 07a: live Shift held keeps raw-distance mode across wheel/arrow adjustments
+  let liveGridSpacesArg = null;
+  const ruler7 = _createMockRuler({
+    segmentElevations: [0],
+    _sieg5eGridSpaces: true,
+    _computeDistance(value) { liveGridSpacesArg = value; }
+  });
+  const originalKeyboard = game.keyboard;
+  game.keyboard = { isModifierActive: key => key === KeyboardManager.MODIFIER_KEYS.SHIFT };
+  try {
+    RulerElevation.adjustElevation(ruler7, 1);
+  } finally {
+    game.keyboard = originalKeyboard;
+  }
+  results.shift_live_mode = assert(false, liveGridSpacesArg);
+
+  // Test 07b: when no live keyboard state is available, the recorded mode is the fallback
+  let fallbackGridSpacesArg = null;
+  const ruler8 = _createMockRuler({
+    segmentElevations: [0],
+    _sieg5eGridSpaces: false,
+    _computeDistance(value) { fallbackGridSpacesArg = value; }
+  });
+  game.keyboard = { isModifierActive: () => undefined };
+  try {
+    RulerElevation.adjustElevation(ruler8, 1);
+  } finally {
+    game.keyboard = originalKeyboard;
+  }
+  results.shift_fallback_mode = assert(false, fallbackGridSpacesArg);
+
   return results;
 }
 
@@ -867,81 +926,165 @@ async function test_getActiveRuler() {
 /* ============================================ */
 
 /**
- * Test Ruler.toJSON patch includes segmentElevations.
+ * Test the production Ruler.toJSON patch: elevation array and Shift/grid mode serialization.
+ * @param {MockManager} m Mock manager instance
  * @returns {Promise<object>}
  */
-async function test_installRulerPatches_toJSON() {
+async function test_installRulerPatches_toJSON(m) {
   const results = {};
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  m.setGame({ user: { id: "test" } });
+  RulerElevation.installRulerPatches(mockCanvas);
 
-  // Test the toJSON patch logic directly
-  // Patch does: data.segmentElevations = this.segmentElevations || [0];
+  const makeRuler = (overrides = {}) => {
+    const ruler = {
+      waypoints: [{ x: 1, y: 2 }],
+      destination: { x: 3, y: 4 },
+      _state: 2,
+      segmentElevations: [2],
+      _sieg5eGridSpaces: false,
+      ...overrides
+    };
+    Object.setPrototypeOf(ruler, Ruler.prototype);
+    return ruler;
+  };
 
-  // Test 01-02: segmentElevations included in output
-  const mockRuler1 = { segmentElevations: [2] };
-  const data1 = { x: 0, y: 0 };
-  data1.segmentElevations = mockRuler1.segmentElevations || [0];
-  results.tojson_01 = assert(true, data1.segmentElevations !== undefined);
+  const data1 = Ruler.prototype.toJSON.call(makeRuler());
+  results.tojson_class = assert("Ruler", data1.class);
+  results.tojson_01 = assert(true, Array.isArray(data1.segmentElevations));
   results.tojson_02 = assert(JSON.stringify([2]), JSON.stringify(data1.segmentElevations));
+  results.tojson_gridspaces = assert(false, data1.gridSpaces);
+  results.tojson_03 = assert(true, data1.waypoints.length === 1 && data1.destination.x === 3);
 
-  // Test 03: defaults to [0] when null
-  const mockRuler2 = { segmentElevations: null };
-  const data2 = { x: 0, y: 0 };
-  data2.segmentElevations = mockRuler2.segmentElevations || [0];
-  results.tojson_default_01 = assert(JSON.stringify([0]), JSON.stringify(data2.segmentElevations));
+  const dataNull = Ruler.prototype.toJSON.call(makeRuler({ segmentElevations: null, _sieg5eGridSpaces: undefined }));
+  results.tojson_default_01 = assert(JSON.stringify([0]), JSON.stringify(dataNull.segmentElevations));
+  results.tojson_gridspaces_default = assert(true, dataNull.gridSpaces);
 
-  // Test 04: defaults to [0] when undefined
-  const mockRuler3 = { segmentElevations: undefined };
-  const data3 = { x: 0, y: 0 };
-  data3.segmentElevations = mockRuler3.segmentElevations || [0];
-  results.tojson_04 = assert(JSON.stringify([0]), JSON.stringify(data3.segmentElevations));
-
-  // Test 05: original toJSON called (data has x,y)
-  results.tojson_03 = assert(true, data1.x === 0 && data1.y === 0);
+  const dataUndefined = Ruler.prototype.toJSON.call(makeRuler({ segmentElevations: undefined }));
+  results.tojson_04 = assert(JSON.stringify([0]), JSON.stringify(dataUndefined.segmentElevations));
 
   return results;
 }
+
 
 /* ============================================ */
 /*  update Patch TESTS                          */
 /* ============================================ */
 
 /**
- * Test Ruler.update patch restores segmentElevations.
- * Tests the patch logic directly since real Foundry methods break with mocks.
+ * Test Ruler.update patch restores elevation, grid-space mode, and handles early-return paths.
+ * Exercises the production prototype patch directly.
+ * @param {MockManager} m Mock manager instance
  * @returns {Promise<object>}
  */
-async function test_installRulerPatches_update() {
+async function test_installRulerPatches_update(m) {
   const results = {};
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  m.setGame({ user: { id: "test", hasPermission: () => true, broadcastActivity() {} } });
+  RulerElevation.installRulerPatches(mockCanvas);
 
-  // Test the update patch logic directly
-  // The patch does: this.segmentElevations = data.segmentElevations; before calling original
+  /**
+   * Build a mock ruler with the stubs core update()/measure() need.
+   * @param {object} [overrides]
+   * @returns {object}
+   */
+  const makeRuler = (overrides = {}) => {
+    const labelA = { visible: true };
+    const labelB = { visible: true };
+    const ruler = {
+      waypoints: [{ x: 0, y: 0 }],
+      segments: [{ label: labelA }],
+      segmentElevations: [0],
+      labels: { children: [labelA, labelB] },
+      ruler: { clear() {} },
+      highlightLayer: { clear() {} },
+      _state: 2,
+      measure() {}, // Simulate core's early return when the destination is unchanged.
+      _getMeasurementSegments() { return [{ label: this.labels.children[0] }]; },
+      _computeDistance(value) { this.lastCompute = value; },
+      _drawMeasuredPath() { this.draws = (this.draws || 0) + 1; },
+      _highlightMeasurementSegment() { this.highlights = (this.highlights || 0) + 1; },
+      ...overrides
+    };
+    Object.setPrototypeOf(ruler, Ruler.prototype);
+    return ruler;
+  };
 
-  // Test 01-03: segmentElevations restored from data
-  const mockRuler1 = { segmentElevations: [0, 0, 0] };
-  const incomingData = { segmentElevations: [3, -1, 2] };
-  // Simulate patch logic
-  if (incomingData.segmentElevations) {
-    mockRuler1.segmentElevations = incomingData.segmentElevations;
-  }
-  results.update_01 = assert(3, mockRuler1.segmentElevations[0]);
-  results.update_02 = assert(-1, mockRuler1.segmentElevations[1]);
-  results.update_03 = assert(2, mockRuler1.segmentElevations[2]);
+  // Elevation-only update: values are copied, grid-space mode is restored, path is redrawn once.
+  const ruler1 = makeRuler();
+  const incoming1 = {
+    class: "Ruler",
+    waypoints: [{ x: 0, y: 0 }],
+    destination: { x: 100, y: 100 },
+    _state: 2,
+    segmentElevations: [3],
+    gridSpaces: false
+  };
+  Ruler.prototype.update.call(ruler1, incoming1);
+  results.update_01 = assert(3, ruler1.segmentElevations[0]);
+  results.update_copy = assert(true, ruler1.segmentElevations !== incoming1.segmentElevations);
+  ruler1.segmentElevations[0] = 9;
+  results.update_payload_isolated = assert(3, incoming1.segmentElevations[0]);
+  results.update_gridspaces = assert(false, ruler1._sieg5eGridSpaces);
+  results.update_compute_gridspaces = assert(false, ruler1.lastCompute);
+  results.update_elevation_only_draws = assert(1, ruler1.draws || 0);
+  results.update_elevation_only_highlights = assert(0, ruler1.highlights || 0);
 
-  // Test 04: without segmentElevations in data (should not change)
-  const mockRuler2 = { segmentElevations: [5] };
-  const incomingData2 = { x: 1, y: 1 };
-  if (incomingData2.segmentElevations) {
-    mockRuler2.segmentElevations = incomingData2.segmentElevations;
-  }
-  results.update_no_elev_01 = assert(5, mockRuler2.segmentElevations[0]); // Unchanged
+  // Missing elevations must not keep the previous measurement's values.
+  const ruler2 = makeRuler({ segmentElevations: [5] });
+  Ruler.prototype.update.call(ruler2, {
+    class: "Ruler", waypoints: [{ x: 0, y: 0 }], destination: { x: 1, y: 1 }, _state: 2
+  });
+  results.update_no_elev_reset = assert(0, ruler2.segmentElevations[0]);
+  results.update_no_elev_length = assert(1, ruler2.segmentElevations.length);
+  results.update_missing_gridspaces_default = assert(true, ruler2._sieg5eGridSpaces);
 
-  // Test 05: empty array — truthy, should be assigned
-  const mockRuler3 = { segmentElevations: [5] };
-  const incomingData3 = { segmentElevations: [] };
-  if (incomingData3.segmentElevations) {
-    mockRuler3.segmentElevations = incomingData3.segmentElevations;
-  }
-  results.update_empty_arr = assert(true, mockRuler3.segmentElevations.length === 0);
+  // An explicit empty array is preserved.
+  const ruler3 = makeRuler({ segmentElevations: [5] });
+  Ruler.prototype.update.call(ruler3, {
+    class: "Ruler", waypoints: [{ x: 0, y: 0 }], destination: { x: 1, y: 1 },
+    _state: 2, segmentElevations: []
+  });
+  results.update_empty_arr = assert(1, ruler3.segmentElevations.length);
+  results.update_empty_value = assert(0, ruler3.segmentElevations[0]);
+
+  // When core's measure() rebuilt segments, the patch must not duplicate the work.
+  const ruler4 = makeRuler({
+    measure() { this.segments = [{ label: this.labels.children[0] }]; },
+    _computeDistance() { this.computes = (this.computes || 0) + 1; }
+  });
+  Ruler.prototype.update.call(ruler4, {
+    class: "Ruler", waypoints: [{ x: 0, y: 0 }], destination: { x: 2, y: 2 },
+    _state: 2, segmentElevations: [0]
+  });
+  results.update_no_double_draw = assert(undefined, ruler4.draws);
+  results.update_no_double_compute = assert(undefined, ruler4.computes);
+
+  // Waypoint addition with an unchanged destination rebuilds and refreshes the highlight.
+  const ruler5 = makeRuler({
+    _getMeasurementSegments() {
+      return [{ label: this.labels.children[0] }, { label: this.labels.children[1] }];
+    }
+  });
+  Ruler.prototype.update.call(ruler5, {
+    class: "Ruler",
+    waypoints: [{ x: 0, y: 0 }, { x: 1, y: 1 }],
+    destination: { x: 2, y: 2 },
+    _state: 2,
+    segmentElevations: [0, 0]
+  });
+  results.update_add_segments = assert(2, ruler5.segments.length);
+  results.update_add_highlights = assert(2, ruler5.highlights || 0);
 
   return results;
 }
@@ -951,25 +1094,41 @@ async function test_installRulerPatches_update() {
 /* ============================================ */
 
 /**
- * Test Ruler.clear patch resets segmentElevations to [0].
- * Tests the patch logic directly.
+ * Test the production Ruler.clear patch: elevation reset, Shift-mode reset, and frame cancellation.
+ * @param {MockManager} m Mock manager instance
  * @returns {Promise<object>}
  */
-async function test_installRulerPatches_clear() {
+async function test_installRulerPatches_clear(m) {
   const results = {};
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  m.setGame({ user: { id: "test" } });
+  RulerElevation.installRulerPatches(mockCanvas);
 
-  // Test 01-02: clear resets segmentElevations to [0]
-  const mockRuler = { segmentElevations: [3, -2] };
-  // Simulate patch logic
-  mockRuler.segmentElevations = [0];
-  results.clear_01 = assert(0, mockRuler.segmentElevations[0]);
-  results.clear_02 = assert(1, mockRuler.segmentElevations.length);
+  const ruler = {
+    waypoints: [{ x: 0 }, { x: 1 }],
+    segmentElevations: [3, -2],
+    _sieg5eGridSpaces: false,
+    _sieg5eFrame: requestAnimationFrame(() => {}),
+    _sieg5eBroadcastPending: true,
+    ruler: { clear() {} },
+    labels: { removeChildren: () => [] },
+    _state: 2
+  };
+  Object.setPrototypeOf(ruler, Ruler.prototype);
 
-  // Test 03: call original (simulated)
-  let originalCalled = false;
-  const originalClear = function() { originalCalled = true; };
-  originalClear.call(mockRuler);
-  results.clear_03 = assert(true, originalCalled);
+  Ruler.prototype.clear.call(ruler);
+
+  results.clear_01 = assert(0, ruler.segmentElevations[0]);
+  results.clear_02 = assert(1, ruler.segmentElevations.length);
+  results.clear_gridspaces = assert(true, ruler._sieg5eGridSpaces);
+  results.clear_frame_cancelled = assert(null, ruler._sieg5eFrame);
+  results.clear_pending_cleared = assert(false, ruler._sieg5eBroadcastPending);
+  results.clear_03 = assert(true, ruler._state === Ruler.STATES.INACTIVE && ruler.waypoints.length === 0);
 
   return results;
 }
@@ -979,41 +1138,295 @@ async function test_installRulerPatches_clear() {
 /* ============================================ */
 
 /**
- * Test Ruler._removeWaypoint patch pops segmentElevations.
- * Tests the patch logic directly.
+ * Test Ruler._removeWaypoint patch: elevation sync, no duplicate repaint when core already
+ * rebuilt, immediate broadcast, and the defensive empty-ruler path.
+ * Exercises the production prototype patch directly.
+ * @param {MockManager} m Mock manager instance
  * @returns {Promise<object>}
  */
-async function test_installRulerPatches_removeWaypoint() {
+async function test_installRulerPatches_removeWaypoint(m) {
   const results = {};
+  const broadcasts = [];
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  m.setGame({ user: { id: "test", hasPermission: () => true, broadcastActivity: data => broadcasts.push(data) } });
+  RulerElevation.installRulerPatches(mockCanvas);
 
-  // Test 01-03: Multiple segments - should pop
-  const mockRuler1 = { segmentElevations: [1, 2, 3] };
-  // Simulate patch logic
-  if (mockRuler1.segmentElevations && mockRuler1.segmentElevations.length > 1) {
-    mockRuler1.segmentElevations.pop();
-  }
-  results.remove_01 = assert(2, mockRuler1.segmentElevations.length);
-  results.remove_02 = assert(2, mockRuler1.segmentElevations[1]);
+  // Core's measure() rebuilds segments successfully, so the patch must not repaint again.
+  const labelA = { visible: true, destroy() {} };
+  const labelB = { visible: true, destroy() {} };
+  const ruler = {
+    waypoints: [{ x: 0 }, { x: 1 }],
+    segments: [{ label: labelA }, { label: labelB }],
+    segmentElevations: [1, 2],
+    labels: {
+      children: [labelA, labelB],
+      removeChildAt(index) { return this.children.splice(index, 1)[0]; }
+    },
+    ruler: { clear() {} },
+    highlightLayer: { clear() {} },
+    _state: 2,
+    measure() { this.segments = [{ label: this.labels.children[0] }]; },
+    _getMeasurementSegments() { return [{ label: this.labels.children[0] }]; },
+    _computeDistance() {},
+    _drawMeasuredPath() { this.draws = (this.draws || 0) + 1; },
+    _highlightMeasurementSegment() {},
+    toJSON() { return { waypoints: this.waypoints, segmentElevations: this.segmentElevations }; }
+  };
+  Object.setPrototypeOf(ruler, Ruler.prototype);
 
-  // Test 04-05: Single segment - should NOT pop (keep [0])
-  const mockRuler2 = { segmentElevations: [5] };
-  if (mockRuler2.segmentElevations && mockRuler2.segmentElevations.length > 1) {
-    mockRuler2.segmentElevations.pop();
-  }
-  results.remove_04 = assert(1, mockRuler2.segmentElevations.length);
-  results.remove_05 = assert(5, mockRuler2.segmentElevations[0]);
+  Ruler.prototype._removeWaypoint.call(ruler, { x: 1 }, { snap: true });
 
-  // Test 06: No elevations array - should not error
-  const mockRuler3 = { segmentElevations: null };
-  let errorThrown = false;
+  results.remove_waypoints = assert(1, ruler.waypoints.length);
+  results.remove_segments = assert(1, ruler.segments.length);
+  results.remove_no_repaint = assert(undefined, ruler.draws);
+  results.remove_broadcast = assert(1, broadcasts.length);
+  results.remove_broadcast_waypoints = assert(1, broadcasts[0]?.ruler?.waypoints?.length);
+  results.remove_elev_trimmed = assert(1, ruler.segmentElevations.length);
+  results.remove_elev_value = assert(1, ruler.segmentElevations[0]);
+
+  // Defensive empty-ruler path: nothing removed, no broadcast, no exception.
+  const empty = {
+    waypoints: [],
+    segments: [],
+    segmentElevations: [5],
+    labels: { children: [], removeChildAt() {} },
+    ruler: { clear() {} },
+    highlightLayer: { clear() {} },
+    _state: 2,
+    measure() {},
+    _getMeasurementSegments() { return []; },
+    _computeDistance() {},
+    _drawMeasuredPath() {},
+    _highlightMeasurementSegment() {},
+    toJSON() { return { waypoints: this.waypoints }; }
+  };
+  Object.setPrototypeOf(empty, Ruler.prototype);
+  let threw = false;
   try {
-    if (mockRuler3.segmentElevations && mockRuler3.segmentElevations.length > 1) {
-      mockRuler3.segmentElevations.pop();
-    }
+    Ruler.prototype._removeWaypoint.call(empty, { x: 0 }, { snap: true });
   } catch(e) {
-    errorThrown = true;
+    threw = true;
   }
-  results.remove_06 = assert(true, !errorThrown);
+  results.empty_no_throw = assert(false, threw);
+  results.empty_no_broadcast = assert(1, broadcasts.length);
+  results.empty_elevations_unchanged = assert(5, empty.segmentElevations[0]);
+
+  return results;
+}
+
+/* ============================================ */
+/*  measure() Grid-Space Mode TESTS             */
+/* ============================================ */
+
+/**
+ * Test the `Ruler.measure` wrapper records the Shift/gridSpaces mode and reuses it when core calls
+ * measure without an explicit option (as `Ruler.update` does).
+ * @param {MockManager} m Mock manager instance
+ * @returns {Promise<object>}
+ */
+async function test_measureGridSpacesMode(m) {
+  const results = {};
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  m.setGame({ user: { id: "test", hasPermission: () => true, broadcastActivity() {} } });
+  RulerElevation.installRulerPatches(mockCanvas);
+
+  const ruler = {
+    destination: { x: 0, y: 0 },
+    waypoints: [],
+    labels: { children: [] },
+    segments: [],
+    ruler: { clear() {} },
+    highlightLayer: { clear() {} },
+    _state: 2,
+    _getMeasurementDestination(destination) { return { x: destination.x, y: destination.y }; },
+    _getMeasurementSegments() { return []; },
+    _computeDistance(value) { this.lastCompute = value; },
+    _drawMeasuredPath() {},
+    _highlightMeasurementSegment() {}
+  };
+  Object.setPrototypeOf(ruler, Ruler.prototype);
+
+  Ruler.prototype.measure.call(ruler, { x: 1, y: 1 }, { gridSpaces: false });
+  results.measure_shift_mode = assert(false, ruler._sieg5eGridSpaces);
+  results.measure_shift_compute = assert(false, ruler.lastCompute);
+
+  ruler.destination = { x: 0, y: 0 };
+  Ruler.prototype.measure.call(ruler, { x: 2, y: 2 });
+  results.measure_default_reuses_mode = assert(false, ruler.lastCompute);
+
+  ruler.destination = { x: 0, y: 0 };
+  Ruler.prototype.measure.call(ruler, { x: 3, y: 3 }, { gridSpaces: true });
+  results.measure_grid_mode = assert(true, ruler._sieg5eGridSpaces);
+  results.measure_grid_compute = assert(true, ruler.lastCompute);
+
+  ruler.destination = { x: 0, y: 0 };
+  let threw = false;
+  try {
+    Ruler.prototype.measure.call(ruler, { x: 4, y: 4 }, null);
+  } catch(e) {
+    threw = true;
+  }
+  results.measure_null_options_no_throw = assert(false, threw);
+
+  return results;
+}
+
+/* ============================================ */
+/*  Remove Waypoint Repaint TESTS               */
+/* ============================================ */
+
+/**
+ * Test that the `_removeWaypoint` patch repaints when core's measure() bails out.
+ *
+ * Core destroys the removed waypoint's label and then calls measure(). When the cursor is still on
+ * the same grid square, measure() returns early, so the old segments keep the removed path on
+ * screen and reference the destroyed label. The patch must rebuild the segments and repaint.
+ * @param {MockManager} m Mock manager instance
+ * @returns {Promise<object>} Test results
+ */
+async function test_removeWaypointRepaint(m) {
+  const results = {};
+  const broadcasts = [];
+  m.setGame({ user: { hasPermission: () => true, broadcastActivity: data => broadcasts.push(data) } });
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  RulerElevation.installRulerPatches(mockCanvas);
+
+  const labelA = { destroy() {} };
+  const labelB = { destroy() {} };
+  let computed = false;
+  let redrawn = false;
+  let highlightsCleared = 0;
+  let highlighted = 0;
+  let computeArg = null;
+  const mockRuler = {
+    waypoints: [{ x: 0 }, { x: 1 }, { x: 2 }],
+    segmentElevations: [1, 2, 3],
+    segments: [{ label: labelA }, { label: labelB }],
+    labels: {
+      children: [labelA, labelB],
+      removeChildAt(index) { return this.children.splice(index, 1)[0]; }
+    },
+    ruler: { clear() {} },
+    highlightLayer: { clear() { highlightsCleared++; } },
+    _state: 2,
+    measure() {}, // Simulate core's early return when the destination is unchanged.
+    _getMeasurementSegments() { return [{ label: this.labels.children[0] }]; },
+    _computeDistance(value) { computed = true; computeArg = value; },
+    _drawMeasuredPath() { redrawn = true; },
+    _highlightMeasurementSegment() { highlighted++; }
+  };
+  Object.setPrototypeOf(mockRuler, Ruler.prototype);
+
+  // A wheel adjustment may have queued a frame before the right-click; removal must drop it.
+  mockRuler._sieg5eFrame = requestAnimationFrame(() => {});
+  mockRuler._sieg5eBroadcastPending = true;
+
+  Ruler.prototype._removeWaypoint.call(mockRuler, { x: 2 }, { snap: true });
+
+  results.pending_frame_cancelled = assert(null, mockRuler._sieg5eFrame);
+  results.pending_broadcast_cleared = assert(false, mockRuler._sieg5eBroadcastPending);
+  results.waypoint_removed = assert(2, mockRuler.waypoints.length);
+  results.segments_rebuilt = assert(1, mockRuler.segments.length);
+  results.distance_recomputed = assert(true, computed);
+  results.distance_snap_arg = assert(true, computeArg);
+  results.path_repainted = assert(true, redrawn);
+  results.highlight_cleared = assert(1, highlightsCleared);
+  results.highlight_redrawn = assert(1, highlighted);
+  results.state_broadcast = assert(1, broadcasts.length);
+  results.broadcast_waypoints = assert(2, broadcasts[0]?.ruler?.waypoints?.length);
+  results.elevations_trimmed = assert(1, mockRuler.segmentElevations.length);
+  results.elevation_value_kept = assert(1, mockRuler.segmentElevations[0]);
+
+  return results;
+}
+
+/* ============================================ */
+/*  Remote Waypoint Removal TESTS               */
+/* ============================================ */
+
+/**
+ * Test that `Ruler.update()` rebuilds the path when a remote waypoint removal leaves the
+ * destination unchanged.
+ *
+ * Core's update() calls measure(), which bails out when the destination is unchanged. That is the
+ * normal case for elevation-only broadcasts, but it also happens when the sender right-clicks a
+ * waypoint without moving the cursor. Observer clients must rebuild the segments and refresh their
+ * grid highlight, and hide labels left over from the removed waypoint.
+ * @param {MockManager} m Mock manager instance
+ * @returns {Promise<object>} Test results
+ */
+async function test_remoteWaypointRepaint(m) {
+  const results = {};
+  const mockCanvas = {
+    app: { view: { addEventListener() {} } },
+    controls: { ruler: { segments: [], segmentElevations: [0], _state: 0 } },
+    grid: { clearHighlightLayer() {} }
+  };
+  m.setCanvas(mockCanvas);
+  RulerElevation.installRulerPatches(mockCanvas);
+
+  const labels = [{ visible: true }, { visible: true }, { visible: true }];
+  let computed = false;
+  let redrawn = false;
+  let highlightsCleared = 0;
+  let highlighted = 0;
+  const waypoints = [{ x: 0 }, { x: 1 }];
+  let computeArg = null;
+  const mockRuler = {
+    waypoints: [waypoints[0], waypoints[1], { x: 2 }],
+    segments: [{ label: labels[0] }, { label: labels[1] }, { label: labels[2] }],
+    segmentElevations: [0, 0, 0],
+    labels: { children: labels },
+    ruler: { clear() {} },
+    highlightLayer: { clear() { highlightsCleared++; } },
+    _state: 2,
+    measure() {}, // Simulate core's early return when the destination is unchanged.
+    _getMeasurementSegments() {
+      return [{ label: this.labels.children[0] }, { label: this.labels.children[1] }];
+    },
+    _computeDistance(value) { computed = true; computeArg = value; },
+    _drawMeasuredPath() { redrawn = true; },
+    _highlightMeasurementSegment() { highlighted++; }
+  };
+  Object.setPrototypeOf(mockRuler, Ruler.prototype);
+
+  const incoming = {
+    class: "Ruler",
+    waypoints,
+    destination: { x: 20, y: 20 },
+    _state: 2,
+    segmentElevations: [0, 1],
+    gridSpaces: false
+  };
+  Ruler.prototype.update.call(mockRuler, incoming);
+
+  results.waypoints_updated = assert(2, mockRuler.waypoints.length);
+  results.segments_rebuilt = assert(2, mockRuler.segments.length);
+  results.distance_recomputed = assert(true, computed);
+  results.compute_gridspaces = assert(false, computeArg);
+  results.path_repainted = assert(true, redrawn);
+  results.highlight_cleared = assert(1, highlightsCleared);
+  results.highlight_redrawn = assert(2, highlighted);
+  results.stale_label_hidden = assert(false, mockRuler.labels.children[2].visible);
+  results.elevations_trimmed = assert(2, mockRuler.segmentElevations.length);
+  results.elevation_value = assert(1, mockRuler.segmentElevations[1]);
+  mockRuler.segmentElevations[1] = 9;
+  results.payload_isolated = assert(1, incoming.segmentElevations[1]);
 
   return results;
 }

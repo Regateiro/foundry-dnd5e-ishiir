@@ -390,7 +390,8 @@ function _synchronizeActorSpells(actor, spellsMap) {
     const spellData = source.toObject();
     const {preparation, uses, save} = spell.toObject().system;
     Object.assign(spellData.system, {preparation, uses});
-    spellData.system.save.dc = save.dc;
+    // Spells without a saving throw have no `save` object to copy the DC into.
+    if ( save && spellData.system.save ) spellData.system.save.dc = save.dc;
     foundry.utils.setProperty(spellData, "flags.core.sourceId", source.uuid);
 
     // Record spells to be deleted and created

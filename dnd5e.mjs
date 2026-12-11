@@ -271,7 +271,12 @@ function expandAttributeList(attributes) {
 /**
  * Perform one-time pre-localization and sorting of some configuration objects
  */
-Hooks.once("i18nInit", () => utils.performPreLocalization(CONFIG.DND5E));
+Hooks.once("i18nInit", () => {
+  utils.performPreLocalization(CONFIG.DND5E);
+  // Advancement metadata caches localized titles/hints, so drop anything built before translations
+  // were available.
+  documents.advancement.clearMetadataCache();
+});
 
 /* -------------------------------------------- */
 /*  Foundry VTT Ready                           */
@@ -427,17 +432,27 @@ Hooks.on("canvasReady", gameCanvas => {
     // Store the original Foundry sort function so we can fall back to it for non-tokens.
     const originalSort = PrimaryCanvasGroup._sortObjects;
 
+    // Resolve the TokenMesh class from the first mesh that is compared rather than by class name
+    // alone: core does not expose `TokenMesh` on `globalThis`, and a name check misses subclasses
+    // created by other modules. Falls back to name matching until a real mesh has been seen.
+    let TokenMeshClass = globalThis.TokenMesh ?? null;
+    const isTokenMesh = obj => {
+      if ( TokenMeshClass ) return obj instanceof TokenMeshClass;
+      if ( obj?.constructor?.name === "TokenMesh" ) {
+        TokenMeshClass = obj.constructor;
+        return true;
+      }
+      return false;
+    };
+
     // Override _sortObjects to intercept token sorting and use our custom logic.
     // This method is called by Foundry whenever objects on the canvas need to be sorted
     // (e.g., for z-index ordering). We check if both objects are TokenMesh instances
     // and if they have valid documents before applying our custom sort order.
     PrimaryCanvasGroup._sortObjects = (a, b) => {
-      const aIsToken = a.constructor.name === "TokenMesh";
-      const bIsToken = b.constructor.name === "TokenMesh";
-
       // Only apply custom sorting when both objects are tokens with valid documents.
       // Otherwise, fall back to the original Foundry sorting behavior.
-      if (aIsToken && bIsToken && a.document && b.document) {
+      if ( isTokenMesh(a) && isTokenMesh(b) && a.document && b.document ) {
         return dnd5e.canvas.Token5e.sortTokens(a.document.object, b.document.object);
       }
 
@@ -466,11 +481,19 @@ Hooks.on("canvasReady", gameCanvas => {
   }
 
   // Force an immediate sort of all objects on the canvas (cascades through children).
-  globalThis.canvas.primary.sortChildren();
+  try {
+    globalThis.canvas.primary.sortChildren();
+  } catch(err) {
+    console.error("Sieg5e | Failed to sort canvas objects on ready", err);
+  }
 
   // Drop movement timestamps for tokens belonging to scenes that are no longer rendered, so the
   // static map stays bounded across scene navigation.
-  dnd5e.canvas.Token5e.pruneLastMoved();
+  try {
+    dnd5e.canvas.Token5e.pruneLastMoved();
+  } catch(err) {
+    console.error("Sieg5e | Failed to prune token movement timestamps", err);
+  }
 
   /**
    * CanvasReady Hook: Ruler Elevation Support Setup
@@ -487,8 +510,12 @@ Hooks.on("canvasReady", gameCanvas => {
    * vertical components, with the ruler computing proper hypotenuse distances using the scene's
    * diagonal rule (PHB/5-5-5, DMG/5/10/5, or Euclidean).
    */
-  const { setupRulerElevation } = canvas;
-  setupRulerElevation(gameCanvas, canvas);
+  try {
+    const { setupRulerElevation } = canvas;
+    setupRulerElevation(gameCanvas, canvas);
+  } catch(err) {
+    console.error("Sieg5e | Failed to initialize ruler elevation support", err);
+  }
 });
 
 /* -------------------------------------------- */
