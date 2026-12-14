@@ -1,6 +1,8 @@
 import { runActorTests } from "./actor/tests.mjs";
 import { runRulerElevationTests } from "./ruler/tests.mjs";
 import { runBugFixTests } from "./bug-fixes.mjs";
+import { runSystemFeatureTests } from "./system-features/tests.mjs";
+import { runPersonalModuleTests } from "./personal-modules/tests.mjs";
 import { assert, assertApprox, collectFailures, formatFailures } from "./shared.mjs";
 export { assert, assertApprox, collectFailures, formatFailures };
 
@@ -183,6 +185,8 @@ export async function runAllTests() {
   results.actor = await runActorTests();
   results.ruler = await runRulerElevationTests();
   results["bug-fixes"] = await runBugFixTests();
+  results["system-features"] = await runSystemFeatureTests();
+  results["personal-modules"] = await runPersonalModuleTests();
 
   // Infrastructure (assert, collectFailures, formatFailures) self-tests
   results.infrastructure = {

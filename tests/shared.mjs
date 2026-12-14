@@ -25,6 +25,49 @@ export function assertApprox(expected, actual, tolerance = 0.001) {
 }
 
 /**
+ * Wait until a predicate returns a truthy value or the timeout elapses.
+ * @param {() => boolean|Promise<boolean>} predicate  Condition to poll.
+ * @param {number} [timeout=2000]  Maximum time to wait in milliseconds.
+ * @param {number} [interval=25]   Polling interval in milliseconds.
+ * @returns {Promise<boolean>}  Whether the predicate became truthy.
+ */
+export async function waitFor(predicate, timeout = 2000, interval = 25) {
+  const started = Date.now();
+  while ( Date.now() - started < timeout ) {
+    if ( await predicate() ) return true;
+    await new Promise(resolve => { setTimeout(resolve, interval); });
+  }
+  return Boolean(await predicate());
+}
+
+/**
+ * Temporarily force the current user's GM flag for GM-only or player-only code paths.
+ * @param {() => Promise<*>|*} fn  Function to run.
+ * @param {boolean} [enabled=true]  Value to expose through `game.user.isGM`.
+ * @returns {Promise<*>}
+ */
+export async function withGM(fn, enabled = true) {
+  const original = Object.getOwnPropertyDescriptor(game.user, "isGM");
+  Object.defineProperty(game.user, "isGM", { value: enabled, configurable: true });
+  try {
+    return await fn();
+  }
+  finally {
+    if ( original ) Object.defineProperty(game.user, "isGM", original);
+    else delete game.user.isGM;
+  }
+}
+
+/**
+ * Temporarily force the current user's GM flag to false.
+ * @param {() => Promise<*>|*} fn  Function to run.
+ * @returns {Promise<*>}
+ */
+export function withoutGM(fn) {
+  return withGM(fn, false);
+}
+
+/**
  * Walk a nested results object and collect all failing test paths with their expected/actual values.
  * @param {object} obj The results object to walk
  * @param {string} [prefix] Current path prefix
@@ -37,7 +80,13 @@ export function collectFailures(obj, prefix = "") {
     if (value && typeof value === "object" && !Array.isArray(value)) {
       if (value.passed === true || value.passed === false) {
         if (value.passed === false) {
-          failures.push({ path, expected: value.expected, actual: value.actual });
+          failures.push({
+            path,
+            expected: value.expected,
+            actual: value.actual,
+            detail: value.error_detail ?? obj.error_detail,
+            stack: value.error_stack ?? obj.error_stack
+          });
         }
       } else {
         failures.push(...collectFailures(value, path));
@@ -62,6 +111,8 @@ export function formatFailures(failures) {
     lines.push(`  \u250c\u2500 ${f.path}`);
     lines.push(`  \u2502  Expected: ${JSON.stringify(f.expected)}`);
     lines.push(`  \u2502  Actual:   ${JSON.stringify(f.actual)}`);
+    if ( f.detail ) lines.push(`  \u2502  Detail:   ${f.detail}`);
+    if ( f.stack ) lines.push(`  \u2502  Stack:    ${f.stack}`);
     lines.push("  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500");
   }
 
