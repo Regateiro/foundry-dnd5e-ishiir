@@ -17,6 +17,9 @@ PrivateRules.mak
 # Node Modules
 node_modules/
 
+# Personal module checkouts (each is its own git repo; deployed separately)
+personal_modules/
+
 # OS Specific
 .DS_Store
 
