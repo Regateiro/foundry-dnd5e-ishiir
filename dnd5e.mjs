@@ -126,11 +126,10 @@ Hooks.once("init", function() {
     types: ["class"]
   });
 
-  // Register the Active Effect configuration sheet, which adds the rest-based duration controls
-  DocumentSheetConfig.registerSheet(ActiveEffect, "dnd5e", applications.ActiveEffectConfig5e, {
-    makeDefault: true,
-    label: "DND5E.SheetClassEffect"
-  });
+  // Inject the rest-based duration controls into the effect config sheet. This uses a render
+  // hook rather than a default sheet subclass so module-provided effect sheets (e.g. DAE) keep
+  // working and still receive the fields.
+  applications.registerEffectDurationFields();
 
   // Preload Handlebars helpers & partials
   utils.registerHandlebarsHelpers();
