@@ -4,7 +4,7 @@
 **Sieg5e** — a custom D&D 5th Edition game system for [Foundry Virtual Tabletop](https://foundryvtt.com). This is a fork/variant of the official `foundryvtt/dnd5e` system.
 
 - **System ID**: `dnd5e`
-- **Version**: 2.4.37
+- **Version**: 2.4.39
 - **Foundry compatibility**: minimum 10.303, verified on v10 (10.303) — the system targets V10 only
 - **Target platform**: Foundry VTT (server-side JavaScript)
 
@@ -18,6 +18,7 @@
 - **Lint**: `npm run lint`
 - **Auto‑fix lint issues**: `npm run lint:fix`
 - **Watch LESS for hot reload**: `npm run watch`
+- **Release**: `make release` (tags the current commit from `system.json` and pushes the tag; CI publishes the artefacts)
 
 - Tests are under `./tests/` and run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`.
 
@@ -167,11 +168,13 @@ Roles are configured in the world's `users.db` NEDB database (`~/.local/share/Fo
 | Role | Foundry Role ID | Can Run Tests | Can Modify Actors/Items | Can Use GM Tools |
 |------|-----------------|---------------|------------------------|------------------|
 | **Gamemaster** | `GAMEMASTER` (4) | No | Yes | Full access |
-| **TestRunner** | `TRUSTED` (3) | Yes | Limited (test scope only) | No |
+| **TestRunner** | `ASSISTANT` (3) | Yes | Yes (all documents) | Limited (no world settings/admin) |
 | **Player1** | `PLAYER` (1) | No | No | No |
 | **Player2** | `PLAYER` (1) | No | No | No |
 
 > **Note:** All configured users have individual passwords set. When joining via `agent_browser`, you must enter the user's password in the Password field before clicking Join.
+>
+> **TestRunner is an Assistant GM** (`game.user.isGM === true`). Use the `withoutGM()` helper from `tests/shared.mjs` when a test needs the player-side branch of a GM/player guard; use `withGM()` only when the test must be explicit about the GM branch.
 
 ### Troubleshooting Browser Issues
 - **Stale refs after navigation**: Run `snapshot -i` to refresh ref mapping, then retry with new refs
@@ -373,7 +376,7 @@ TokenDocument5e.getBarAttribute("attributes.hp"):
 | File | Role |
 |------|------|
 | `module/data/actor/npc.mjs` — NPCData schema | Defines `attributes.hp.armor/armormax` NumberFields |
-| `module/documents/token.mjs` — TokenDocument5e.getBarAttribute() | Includes temp HP in displayed bar value and adjusts max by tempmax |
+| `module/documents/token.mjs` — TokenDocument5e.getBarAttribute() | Combines HP + temporary HP + Armor Mastery + Fortitude Points for the token HUD value; adjusts max by tempmax |
 
 ---
 
@@ -693,8 +696,10 @@ ActiveEffect5e#prepareDerivedData()
     → durationDisplay     (core duration · "N Rests (Dawn)" / "N Rests (Dusk)")
     → prepareActiveEffectCategories: rest-limited effects are listed under Temporary, not Passive
 
-ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect sheet)
-    → appends templates/apps/effect-duration-rests.hbs to .tab[data-tab="duration"]
+renderActiveEffectConfig hook  (applications/active-effect-config.mjs)
+    → inserts templates/apps/effect-duration-rests.hbs into .tab[data-tab="duration"]
+      (before DAE's "Special Duration" block when present, otherwise appended)
+    → idempotent (skips if the fieldset is already present) and works with module sheets (DAE, …)
 ```
 
 ### Key Files
@@ -702,10 +707,10 @@ ActiveEffectConfig5e#_renderInner()  (registered as the default ActiveEffect she
 |------|------|
 | `module/documents/active-effect.mjs` | `prepareDerivedData()`, `getRestDuration()`, `getRestTiming()`, `getDurationDisplay()`, `processRest()` |
 | `module/documents/actor/actor.mjs` | Calls `processRest()` in `_rest`; appends the expiry line in `_displayRestResultMessage` |
-| `module/applications/active-effect-config.mjs` | `ActiveEffectConfig5e` — reuses core's template and appends the fieldset in `_renderInner()` |
+| `module/applications/active-effect-config.mjs` | `registerEffectDurationFields()` — injects the fieldset via the `renderActiveEffectConfig` hook so module effect sheets keep working |
 | `templates/apps/effect-duration-rests.hbs` | "Duration (Rests)" field injected into the effect config sheet |
 | `templates/actors/parts/active-effects.hbs` | Renders `effect.durationDisplay` in the effects list |
-| `dnd5e.mjs` | Registers `ActiveEffectConfig5e` as the default Active Effect config sheet |
+| `dnd5e.mjs` | Calls `registerEffectDurationFields()` during init |
 | `lang/en.json` | 12 `DND5E.EffectDuration*` / `DND5E.SheetClassEffect` keys |
 | `tests/actor/tests.mjs` | `actor.effectDurationRests` suite |
 
@@ -894,7 +899,9 @@ ing agent_browser select @<combobox-ref> Gamemaster
 ing agent_browser click @<join-button-ref>
 ```
 
-> **TestRunner account**: the dedicated `TestRunner` user always executes the bundled runtime suite automatically when the world finishes loading — there is no setting or manual trigger. Per-suite failures are printed to the browser console and summarized in a notification, so open the console before joining as `TestRunner`.
+> **TestRunner account**: the dedicated `TestRunner` user always executes the bundled runtime suite automatically when the world finishes loading — there is no setting or manual trigger. Per-suite failures are printed to the browser console and summarized in a notification. When anything fails (or the runner throws), a **report window** opens with the full plain-text report and a **Copy Report** button; paste that report verbatim into the chat or an issue.
+>
+> `make install` deploys the `tests/` directory so this works in the development world. Release packages and other minimal deployments omit `tests/`; when the suite is missing the system logs a console warning and skips it instead of failing the module import.
 
 ### 3. Verify Changes
 ```bash
@@ -910,6 +917,17 @@ ing agent_browser eval --stdin 'game.system.version'
 
 ### 4. Iteration Loop
 Repeat steps 1–3 after each code change. Keep the session alive with `--session-mode auto` so you stay logged in.
+
+### 5. Manual Validation
+Canvas rendering, sockets/multiple clients, GM-only paths, real combat, and third-party module UI
+cannot be exercised by the runtime suite. Before tagging a release, manually verify the P0 paths:
+multi-client group check and remote ruler, token stacking and scrolling-text readability, Monster
+Blocks sheet/DAE layout, player-role visibility, and the release artifacts.
+
+The browser-only subset can be driven with `npm run test:manual`: `--mode suite` reads the
+TestRunner report, `--mode harness` runs the suites in the current GM session, `--mode visual`
+captures a token-stacking screenshot, and `--mode sockets` logs in as Gamemaster and Player1 in two
+isolated sessions to verify group-check start/roll/end and Morby effect replication over sockets.
 
 > **Tip**: If the browser session becomes stale (e.g., Foundry server restart, network issue), reconnect by re-joining from `/join` as described above.
 
