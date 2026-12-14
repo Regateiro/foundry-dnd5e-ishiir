@@ -993,6 +993,21 @@ preLocalize("damageTypes", { sort: true });
 
 /* -------------------------------------------- */
 
+/**
+ * Damage types that can be resisted, including the synthetic `physical` pseudo-type.
+ *
+ * Retained for compatibility with modules built against dnd5e 2.4 (for example DAE), which read
+ * this deprecated alias. The system's own trait configuration uses `damageTypes` plus the
+ * `bypasses` set instead.
+ * @deprecated
+ * @enum {string}
+ */
+DND5E.damageResistanceTypes = {
+  ...DND5E.damageTypes,
+  physical: "DND5E.DamagePhysical"
+};
+preLocalize("damageResistanceTypes", { sort: true });
+
 /* -------------------------------------------- */
 /*  Movement                                    */
 /* -------------------------------------------- */
