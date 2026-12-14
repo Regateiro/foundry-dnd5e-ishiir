@@ -5,7 +5,7 @@ All notable changes to the Sieg5e system (forked from Foundry VTT D&D5e) are doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.4.39] - 2026-12-14
 
 ### Added
 - Effects can now define a **Duration (Rests)** in their Duration tab (`flags.dnd5e.durationRests`)
@@ -13,6 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   - An effect that reaches 0 during a rest stays active until the next rest; when a rest begins with the counter at 0 the effect is disabled and the field is emptied
   - The rest summary chat message lists the effects disabled by that rest
   - An **Effect Applied** selector adds "At Dawn" / "At Dusk" anchoring: "At Dawn" disables the effect at the rest that takes the counter to 0, while "At Dusk" keeps it active for a grace day and disables it at the next rest
+
+### Fixed
+- Restored the deprecated `CONFIG.DND5E.damageResistanceTypes` alias (including the `physical` pseudo-type), which was removed from this fork
+  - Modules built against dnd5e 2.4 (for example DAE 10.x) read this alias when building their effect editors; without it, opening an effect throws `can't convert undefined to object`
+  - The system's own trait UI continues to use `damageTypes` plus the `bypasses` set
+- The token HUD hit-point total now includes **Fortitude Points** alongside HP, temporary HP, and Armor Mastery
+  - The same combined total is used when an absolute value is typed into the HUD, so entering the displayed number is a no-op and lower numbers damage the combined pool correctly
+  - Characters without a Fortitude Point pool are unchanged
+
+### Changed
+- The effect duration (rests) controls are injected into the active effect configuration sheet through the `renderActiveEffectConfig` hook instead of replacing the default sheet
+  - Module-provided effect sheets (for example Dynamic Active Effects) keep their own editor and now also show the rest-duration fields
+  - When DAE's editor is active the rest fieldset is placed before its "Special Duration" block; other sheets receive it at the end of the Duration tab
+  - The fieldset is only added once per render and is skipped when the sheet has no Duration tab
+- `make install` now deploys the `tests/` directory so the `TestRunner` account can run the runtime suite
+  - Deployments without tests (release packages, minimal installs) log a warning and skip the suite instead of failing the dynamic module import with a MIME error
+- TestRunner failures now open a copyable report window with the installed system/module versions, the failing path, expected/actual values, and error stacks
+- The runtime suite now covers system features (group check, token bars, rest-duration field injection, ability templates, dice helpers, consumables, token z-order) and the personal modules
 
 ## [2.4.31] - 2026-08-11
 
