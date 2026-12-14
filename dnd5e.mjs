@@ -282,20 +282,208 @@ Hooks.once("i18nInit", () => {
 /* -------------------------------------------- */
 
 /**
+ * Check whether the runtime test suite is deployed alongside the system.
+ *
+ * `make install` ships the `tests/` directory for the development world, but
+ * release packages and minimal deployments do not include it. Importing a
+ * missing file makes the browser log a blocked-module (HTML MIME) error, so
+ * probe the URL first and let the runner skip quietly when it is absent.
+ * @returns {Promise<boolean>}  Is `tests/tests.mjs` servable as a module?
+ */
+async function isTestSuiteDeployed() {
+  try {
+    const response = await fetch(new URL("./tests/tests.mjs", import.meta.url), {
+      method: "HEAD",
+      cache: "no-store"
+    });
+    // Some static servers do not implement HEAD; fall back to attempting the import.
+    if ( response.status === 405 ) return true;
+    if ( !response.ok ) return false;
+    return !String(response.headers.get("content-type") ?? "").includes("text/html");
+  } catch(err) {
+    return false;
+  }
+}
+
+/**
+ * Read the version from a package manifest on disk.
+ *
+ * Foundry caches package metadata when the server starts, so `game.system.version`
+ * and `module.version` can lag behind the files the client actually loaded. The
+ * report should describe what is really installed, not the cached metadata.
+ * @param {string} path      Manifest URL.
+ * @param {string} fallback  Version used when the manifest cannot be read.
+ * @returns {Promise<string>}  Version string.
+ */
+async function readManifestVersion(path, fallback) {
+  try {
+    const response = await fetch(path, { cache: "no-store" });
+    if ( !response.ok ) return fallback;
+    const data = await response.json();
+    return data.version ?? fallback;
+  } catch(err) {
+    return fallback;
+  }
+}
+
+/**
+ * Describe the environment in which the test suite ran.
+ *
+ * The report is meant to be copied verbatim into a bug report, so it includes
+ * the versions of the system, core, and every active module.
+ * @returns {Promise<string>}  Multi-line environment description.
+ */
+async function testEnvironmentReport() {
+  const activeModules = [...game.modules.values()].filter(module => module.active);
+  const [systemVersion, ...moduleVersions] = await Promise.all([
+    readManifestVersion(`/systems/${game.system.id}/system.json`, game.system.version),
+    ...activeModules.map(module => readManifestVersion(`/modules/${module.id}/module.json`, module.version))
+  ]);
+  const modules = activeModules
+    .map((module, index) => `${module.id}@${moduleVersions[index]}`)
+    .sort()
+    .join(", ");
+  return [
+    `Time: ${new Date().toISOString()}`,
+    `Foundry: ${game.version}`,
+    `System: ${game.system.id} ${systemVersion}`,
+    `World: ${game.world.id} (${game.world.title})`,
+    `User: ${game.user.name}`,
+    `Active modules: ${modules || "none"}`
+  ].join("\n");
+}
+
+/**
+ * Format an expected/actual value for the plain-text failure report.
+ * @param {*} value  Value to format.
+ * @returns {string}
+ */
+function formatFailureValue(value) {
+  try {
+    const json = JSON.stringify(value);
+    return json === undefined ? String(value) : json;
+  } catch(err) {
+    return String(value);
+  }
+}
+
+/**
+ * Build the plain-text report shown when tests fail.
+ * @param {Array<{path: string, expected: *, actual: *}>} failures  Collected failures.
+ * @returns {Promise<string>}
+ */
+async function buildFailureReport(failures) {
+  const lines = [
+    "DND5E Test Failure Report",
+    "=========================",
+    await testEnvironmentReport(),
+    "",
+    `Total failures: ${failures.length}`,
+    ""
+  ];
+  for ( const failure of failures ) {
+    lines.push(`--- ${failure.path}`);
+    lines.push(`expected: ${formatFailureValue(failure.expected)}`);
+    lines.push(`actual:   ${formatFailureValue(failure.actual)}`);
+    if ( failure.detail ) lines.push(`detail:   ${failure.detail}`);
+    if ( failure.stack ) lines.push(`stack:\n${failure.stack}`);
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Build the plain-text report shown when the test runner itself throws.
+ * @param {Error} err  The uncaught error.
+ * @returns {Promise<string>}
+ */
+async function buildErrorReport(err) {
+  return [
+    "DND5E Test Runner Error",
+    "=======================",
+    await testEnvironmentReport(),
+    "",
+    `message: ${err?.message ?? err}`,
+    "",
+    "stack:",
+    err?.stack ?? "(no stack)"
+  ].join("\n");
+}
+
+/**
+ * Show a copyable report window.
+ *
+ * The textarea holds the report verbatim so it can be pasted into a chat or an
+ * issue. The Copy button uses the core clipboard helper and falls back to a
+ * manual-copy notification when the browser blocks clipboard access.
+ * @param {string} title   Dialog title.
+ * @param {string} report  Plain-text report.
+ * @returns {Dialog}
+ */
+function showTestReportDialog(title, report) {
+  // Keep a console copy so the report survives a failed clipboard write.
+  console.log(`${title}\n${report}`);
+  const dialog = new Dialog({
+    title,
+    content: `
+      <div class="dnd5e-test-report">
+        <p>Copy this report and paste it into the chat or an issue.</p>
+        <textarea readonly style="width: 100%; height: 360px; font-family: monospace; font-size: 12px; white-space: pre; resize: vertical;"></textarea>
+      </div>`,
+    buttons: {
+      copy: {
+        icon: '<i class="fas fa-copy"></i>',
+        label: "Copy Report",
+        callback: async html => {
+          const text = html.find("textarea").val() ?? report;
+          try {
+            await game.clipboard.copyPlainText(text);
+            ui.notifications.info("Test report copied to the clipboard.");
+          } catch(err) {
+            console.error("dnd5e | Could not copy the test report", err);
+            ui.notifications.warn("Copy failed; select the report text and copy it manually.");
+          }
+        }
+      },
+      close: {
+        icon: '<i class="fas fa-times"></i>',
+        label: "Close"
+      }
+    },
+    default: "copy",
+    render: html => {
+      html.find("textarea").val(report);
+    }
+  }, {
+    width: 680,
+    resizable: true
+  });
+  dialog.render(true);
+  return dialog;
+}
+
+/**
  * Execute the bundled runtime test suite and report the results.
  *
  * The dedicated TestRunner account runs this automatically on every load — that account exists
  * solely to execute the suite, so no opt-in setting is required. Failures are logged per suite to
- * the console and summarized with a notification.
+ * the console, summarized with a notification, and shown in a copyable report window.
  * @returns {Promise<void>}
  */
 async function runSystemTests() {
   let tests;
+  if ( !(await isTestSuiteDeployed()) ) {
+    console.warn("dnd5e | System tests are not deployed; skipping the TestRunner suite. "
+      + "Run `make install` from the system repository to deploy the tests/ directory.");
+    return;
+  }
+
   try {
     tests = await import("./tests/tests.mjs");
   } catch(err) {
     ui.notifications.error(`Failed to load test suite: ${err.message}`);
     console.error("[BUG-FIXES] Import error:", err);
+    showTestReportDialog("DND5E Test Suite Import Error", await buildErrorReport(err));
     return;
   }
 
@@ -322,12 +510,14 @@ async function runSystemTests() {
     if ( allFailures.length === 0 ) {
       ui.notifications.info("All tests passed successfully!");
     } else {
-      ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the console for details.`);
+      ui.notifications.error(`Test failures: ${allFailures.length} test(s) failed. Check the report window.`);
       console.error(`\n📊 Total: ${allFailures.length} failure(s)`);
+      showTestReportDialog("DND5E Test Failures", await buildFailureReport(allFailures));
     }
   } catch(err) {
     ui.notifications.error(`Test runner error: ${err.message}`);
     console.error("[BUG-FIXES] Test run failed:", err);
+    showTestReportDialog("DND5E Test Runner Error", await buildErrorReport(err));
   }
 }
 
