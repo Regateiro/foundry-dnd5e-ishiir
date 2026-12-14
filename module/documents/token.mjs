@@ -1,4 +1,5 @@
 import { MappingField } from "../data/fields.mjs";
+import { getHPPoolValue } from "../utils.mjs";
 
 /**
  * Extend the base TokenDocument class to implement system-specific HP bar logic.
@@ -10,7 +11,8 @@ export default class TokenDocument5e extends TokenDocument {
     const data = super.getBarAttribute(...args);
     if ( data && (data.attribute === "attributes.hp") ) {
       const hp = this.actor.system.attributes.hp || {};
-      data.value += (hp.temp || 0) + (hp.armor || 0);
+      // The HUD shows one number for the whole pool: HP + temporary HP + Armor Mastery + Fortitude Points.
+      data.value = getHPPoolValue(this.actor.system);
       data.max = Math.max(0, data.max + (hp.tempmax || 0));
     }
     return data;

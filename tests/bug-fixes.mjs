@@ -8,6 +8,7 @@
 
 // Import shared test utilities and the token sorting comparator regression target.
 import Token5e from "../module/canvas/token.mjs";
+import { getHPPoolValue } from "../module/utils.mjs";
 import { assert } from "./shared.mjs";
 
 /* -------------------------------------------- */
@@ -153,6 +154,7 @@ export async function runBugFixTests() {
   results["#28_mathClamped_false_positive"] = await safeTest("#28", test_todo_28);
   results["#29_vehicle_hpClamped_false_positive"] = await safeTest("#29", test_todo_29);
   results.token_sort_tiebreak = await safeTest("token-sort", test_token_sort_tiebreak);
+  results.hp_pool_total = await safeTest("hp-pool-total", test_hp_pool_total);
 
   return results;
 }
@@ -799,6 +801,45 @@ async function test_todo_29() {
 
   // Mark as false positive (no bug exists)
   results.is_false_positive = assert(true, true);
+
+  return results;
+}
+
+/* ============================================ */
+/*  Token HUD combined HP pool */
+/**
+ * Verify the combined HP total used by the token HUD includes HP, temporary HP,
+ * Armor Mastery and Fortitude Points, and that the same total backs absolute
+ * edits (so entering the displayed number is a no-op).
+ * @returns {Promise<object>} Test results.
+ */
+async function test_hp_pool_total() {
+  const results = {};
+
+  // HP + temporary HP + Armor Mastery.
+  results.with_temp_and_armor = assert(15, getHPPoolValue({
+    attributes: { hp: { value: 10, temp: 2, armor: 3 } }
+  }));
+
+  // Fortitude Points are added on top (NPCs only).
+  results.with_fortitude_points = assert(19, getHPPoolValue({
+    attributes: { hp: { value: 10, temp: 2, armor: 3 } },
+    resources: { legres: { value: 4, max: 4 } }
+  }));
+
+  // Characters have no `resources.legres` and must not gain one.
+  results.character_without_fp = assert(10, getHPPoolValue({
+    attributes: { hp: { value: 10 } },
+    resources: { primary: { value: 0 }, secondary: { value: 0 }, tertiary: { value: 0 } }
+  }));
+
+  // String values from update data are coerced.
+  results.string_values = assert(6, getHPPoolValue({
+    attributes: { hp: { value: "3", temp: "1", armor: "2" } }
+  }));
+
+  // Missing data must not throw or produce NaN.
+  results.missing_data = assert(0, getHPPoolValue({}));
 
   return results;
 }

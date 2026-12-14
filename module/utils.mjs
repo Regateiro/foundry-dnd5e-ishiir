@@ -22,6 +22,29 @@ export function simplifyBonus(bonus, data={}) {
 }
 
 /* -------------------------------------------- */
+/*  Hit Points                                  */
+/* -------------------------------------------- */
+
+/**
+ * Compute the combined current hit point total displayed in the token HUD.
+ *
+ * The token HUD shows a single number for the actor's total survivability, so it sums the
+ * regular HP, temporary HP, Armor Mastery HP and Fortitude Points. The same total is used when
+ * an absolute value is entered into the HUD (see `Actor5e#modifyTokenAttribute`), which keeps the
+ * entered number from being interpreted as a delta against only part of the pool.
+ * @param {object} system  Actor system data.
+ * @returns {number}       Combined current hit points.
+ */
+export function getHPPoolValue(system) {
+  const hp = system?.attributes?.hp ?? {};
+  const fp = system?.resources?.legres ?? {};
+  return (Number(hp.value) || 0)
+    + (Number(hp.temp) || 0)
+    + (Number(hp.armor) || 0)
+    + (Number(fp.value) || 0);
+}
+
+/* -------------------------------------------- */
 /*  Object Helpers                              */
 /* -------------------------------------------- */
 

@@ -4,7 +4,7 @@ import ActiveEffect5e from "../active-effect.mjs";
 import ScaleValueAdvancement from "../advancement/scale-value.mjs";
 import { SystemDocumentMixin } from "../mixin.mjs";
 import { d20Roll } from "../../dice/dice.mjs";
-import { simplifyBonus } from "../../utils.mjs";
+import { getHPPoolValue, simplifyBonus } from "../../utils.mjs";
 import ShortRestDialog from "../../applications/actor/short-rest.mjs";
 import LongRestDialog from "../../applications/actor/long-rest.mjs";
 
@@ -934,8 +934,8 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
         ui.notifications.warn(game.i18n.format("DND5E.InvalidHPValue", { value }));
         return this;
       }
-      const hp = this.system.attributes.hp;
-      const delta = isDelta ? (-1 * value) : (hp.value + hp.temp + (hp.armor || 0)) - value;
+      // Absolute input is measured against the same combined pool shown in the token HUD
+      const delta = isDelta ? (-1 * value) : getHPPoolValue(this.system) - value;
       return this.applyDamage(delta);
     }
     return super.modifyTokenAttribute(attribute, value, isDelta, isBar);
