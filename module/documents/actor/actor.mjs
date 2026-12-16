@@ -2498,7 +2498,8 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    *
    * @param {Actor5e} target                      The target Actor.
    * @param {TransformationOptions} [options={}]  Options that determine how the transformation is performed.
-   * @param {boolean} [options.renderSheet=true]  Render the sheet of the transformed actor after the polymorph
+   * @param {object} [renderOptions={}]           Options that determine how the sheet is rendered.
+   * @param {boolean} [renderOptions.renderSheet=true]  Render the transformed actor's sheet after the polymorph
    * @returns {Promise<Array<Token>>|null}        Updated token if the transformation was performed.
    */
   async transformInto(target, { keepHP=true, keepOtherHpAsTemporaryHP=false, keepDruidLevelTemporaryHP=false,
@@ -2506,7 +2507,8 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     keepClass=false, keepFeats=false, keepSpells=false, keepItems=false, keepBio=false, keepVision=false,
     keepSelf=false, keepAE=false, keepOriginAE=true, keepOtherOriginAE=true, keepSpellAE=true, keepEquipmentAE=true,
     keepFeatAE=true, keepClassAE=true, keepBackgroundAE=true, transformTokens=true, druidLevel=0}={},
-  {renderSheet=true}={}) {
+  renderOptions={}) {
+    const {renderSheet=true} = renderOptions;
 
     // Ensure the player is allowed to polymorph
     const allowed = game.settings.get("dnd5e", "allowPolymorphing");

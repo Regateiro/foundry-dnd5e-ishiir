@@ -5,7 +5,6 @@
 // Foundry's core foundry.js is a classic script that declares `let game`, creating a global lexical
 // binding that shadows `globalThis.game` for modules. Tests must assign the bare identifier too, or
 // system code would keep reading the real game.
-/* eslint-disable no-global-assign */
 
 import * as RulerElevation from "../../module/canvas/ruler-elevation.mjs";
 import { getGridDistance as _getGridDistance } from "../../module/canvas/grid.mjs";

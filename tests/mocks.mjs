@@ -42,7 +42,7 @@ export class MockManager {
    * @returns {MockManager} this for chaining
    */
   setGame(val) {
-    game = globalThis.game = val; // eslint-disable-line no-global-assign
+    game = globalThis.game = val;
     return this;
   }
 
@@ -96,7 +96,7 @@ export class MockManager {
    */
   restore() {
     globalThis.canvas = this._origCanvas;
-    game = globalThis.game = this._origGame; // eslint-disable-line no-global-assign
+    game = globalThis.game = this._origGame;
     if (this._origCONST !== undefined) {
       globalThis.CONST = this._origCONST;
     } else {
@@ -128,11 +128,11 @@ export async function mockGlobals(canvasValue, gameValue, fn) {
   const origGame = globalThis.game;
   try {
     globalThis.canvas = canvasValue;
-    game = globalThis.game = gameValue; // eslint-disable-line no-global-assign
+    game = globalThis.game = gameValue;
     return await fn();
   } finally {
     globalThis.canvas = origCanvas;
-    game = globalThis.game = origGame; // eslint-disable-line no-global-assign
+    game = globalThis.game = origGame;
   }
 }
 
