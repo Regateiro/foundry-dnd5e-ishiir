@@ -15,12 +15,15 @@ SYSTEM_VERSION := $(shell python3 -c "import json; print(json.load(open('system.
 RELEASE_TAG := release-$(SYSTEM_VERSION)
 
 
-.PHONY: install lint-py check configure-env regenerate-packs-ishiir release
+.PHONY: install lint-py check configure-env build-db regenerate-packs-ishiir release
 
 configure-env:
 	@pipx install nodeenv
 	@nodeenv .venv
 	@npm install
+
+build-db:
+	@npm run build:db
 
 install:
 	@echo "Rebuilding system..."

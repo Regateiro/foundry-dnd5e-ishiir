@@ -5,6 +5,28 @@ All notable changes to the Sieg5e system (forked from Foundry VTT D&D5e) are doc
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.4.40] - 2026-12-16
+
+### Fixed
+- Group check now reopens the GM tally window after a reload when a check is still active
+  - Tally UI hooks are registered during system initialization instead of waiting for the window to be created by the canvas button
+- Group check socket messages reject stale and malformed data
+  - `end` events must match the active check ID, so a late event from a previous check cannot clear a newer one
+  - `start` events with an unknown skill are ignored, and saved checks with malformed results or unknown skills are discarded
+  - Results with non-finite totals (`NaN`/`Infinity`) are ignored
+- `npm run build:clean` now reuses an existing document `_id` and generates a new 16-character ID for entries without one, instead of writing a document object or `null` into `_id`; pack source writes are now awaited
+- The SRD rules compendium safely handles missing disclaimer/spell/magic-item pages and locates chapters by their flags instead of assuming fixed array positions
+- Token HP bars no longer draw zero or negative-width temporary HP and Armor Mastery overlays when those pools are very small relative to maximum HP
+- Ruler movement now rounds negative elevation changes away from zero on grids whose cell size is not a multiple of 5 ft
+
+### Changed
+- Updated development dependencies and tooling
+  - ESLint 10 with flat config and `@stylistic` formatting rules, plus Prettier lint/format checks for Better Combat Damage
+  - Rollup 4, Vitest 5, Gulp 5, `@foundryvtt/foundryvtt-cli` 3 (verified with NeDB/v10 packs), and current `yargs`/`less`/`@babel` versions
+  - CI workflows now use Node 22/24 and current GitHub Actions majors
+- Added a `make build-db` target to rebuild the compendium database packs
+- Cleared the remaining lint warnings in the root system and personal modules
+
 ## [2.4.39] - 2026-12-14
 
 ### Added

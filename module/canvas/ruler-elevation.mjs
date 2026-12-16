@@ -597,8 +597,8 @@ export function installRulerPatches(gameCanvas) {
       if ( cumulativeElevation !== 0 ) {
         const gridDistance = getGridDistance();
         const elevationDelta = cumulativeElevation * gridDistance;
-        // Round to nearest 5ft (D&D standard)
-        const roundedElevationDelta = Math.ceil(elevationDelta / 5) * 5;
+        // Round to nearest 5ft (D&D standard), preserving the sign for descending movement.
+        const roundedElevationDelta = Math.sign(elevationDelta) * Math.ceil(Math.abs(elevationDelta) / 5) * 5;
         await Promise.all(tokens.map(token => token.document.update({
           elevation: token.document.elevation + roundedElevationDelta
         })));

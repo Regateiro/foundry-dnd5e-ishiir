@@ -141,7 +141,8 @@ Hooks.once("init", function() {
 
   enrichers.registerCustomEnrichers();
 
-  // Register group check socket listener
+  // Register group check UI hooks and socket listener
+  applications.GroupCheckApplication.initialize();
   game.socket.on("system.dnd5e", GroupCheckManager._onSocketMessage);
 });
 

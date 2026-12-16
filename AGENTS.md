@@ -4,7 +4,7 @@
 **Sieg5e** — a custom D&D 5th Edition game system for [Foundry Virtual Tabletop](https://foundryvtt.com). This is a fork/variant of the official `foundryvtt/dnd5e` system.
 
 - **System ID**: `dnd5e`
-- **Version**: 2.4.39
+- **Version**: 2.4.40
 - **Foundry compatibility**: minimum 10.303, verified on v10 (10.303) — the system targets V10 only
 - **Target platform**: Foundry VTT (server-side JavaScript)
 
@@ -12,7 +12,7 @@
 - **Build all assets**: `npm run build` (code + CSS + packs)
 - **Compile JavaScript**: `npm run build:code` (Rollup + sourcemap, inline dynamic imports)
 - **Generate CSS**: `npm run build:css` (lessc)
-- **Pack database files**: `npm run build:db` (compile JSON → NEDB packs)
+- **Pack database files**: `npm run build:db` or `make build-db` (compile JSON → NEDB packs)
 - **Extract packs to JSON**: `npm run build:json` (NEDB → JSON)
 - **Clean pack cache**: `npm run build:clean` (clean/format source JSON)
 - **Lint**: `npm run lint`

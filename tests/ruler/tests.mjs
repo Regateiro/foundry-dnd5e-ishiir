@@ -1543,6 +1543,13 @@ async function test_installRulerPatches_moveToken() {
       ui.notifications.error = origError;
     }
     results.move_09 = assert(0, tokenF.document.updates.length);
+
+    // 06: Negative elevation on a non-5ft grid rounds away from zero, not toward it.
+    mockCanvas.scene.grid.distance = 3;
+    const tokenH = makeToken("h", 0, 0);
+    mockCanvas.tokens.controlled = [tokenH];
+    results.move_10 = assert(true, await Ruler.prototype.moveToken.call(makeRuler(tokenH, [-1])));
+    results.move_11 = assert(-5, tokenH.document.elevation);
   } finally {
     Ruler.prototype.moveToken = patchedMoveToken;
     globalThis.canvas = origCanvas;

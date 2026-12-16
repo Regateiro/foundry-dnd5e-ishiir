@@ -5,6 +5,24 @@ export default class GroupCheckApplication extends Application {
 
   static #hooksRegistered = false;
 
+  /**
+   * Register the hooks that keep the tally window in sync with the active check.
+   * Must be called during system initialization so a restored check can open the window before
+   * any application instance has been created lazily by the canvas button.
+   */
+  static initialize() {
+    if ( GroupCheckApplication.#hooksRegistered ) return;
+    GroupCheckApplication.#hooksRegistered = true;
+    const existing = () => GroupCheckApplication.#instance;
+    Hooks.on("dnd5e.groupCheckStart", () => existing()?.refresh());
+    Hooks.on("dnd5e.groupCheckEnd", () => existing()?.refresh());
+    Hooks.on("dnd5e.groupCheckRender", () => GroupCheckApplication.getInstance().render(true));
+    Hooks.on("dnd5e.groupCheckRefresh", () => existing()?.refresh());
+    Hooks.on("dnd5e.groupCheckClose", () => existing()?.close({force: true}));
+  }
+
+  /* -------------------------------------------------- */
+
   static getInstance() {
     if ( !GroupCheckApplication.#instance ) {
       GroupCheckApplication.#instance = new GroupCheckApplication();
@@ -16,14 +34,7 @@ export default class GroupCheckApplication extends Application {
 
   constructor() {
     super();
-    if ( !GroupCheckApplication.#hooksRegistered ) {
-      Hooks.on("dnd5e.groupCheckStart", () => this.refresh());
-      Hooks.on("dnd5e.groupCheckEnd", () => this.refresh());
-      Hooks.on("dnd5e.groupCheckRender", () => this.render(true));
-      Hooks.on("dnd5e.groupCheckRefresh", () => this.refresh());
-      Hooks.on("dnd5e.groupCheckClose", () => this.close({force: true}));
-      GroupCheckApplication.#hooksRegistered = true;
-    }
+    GroupCheckApplication.initialize();
   }
 
   /* -------------------------------------------------- */

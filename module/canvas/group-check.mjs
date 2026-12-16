@@ -65,7 +65,9 @@ export class GroupCheckManager {
       ui.notifications.warn("A group check is already in progress.");
       return;
     }
-    const ability = CONFIG.DND5E.skills[skillId].ability;
+    const skill = CONFIG.DND5E.skills?.[skillId];
+    if ( !skill ) return;
+    const ability = skill.ability;
     const checkId = foundry.utils.randomID();
     GroupCheckManager.activeCheck = { id: checkId, skill: skillId, ability, results: {} };
     Hooks.callAll("dnd5e.groupCheckRender");
@@ -164,7 +166,12 @@ export class GroupCheckManager {
   /* -------------------------------------------------- */
 
   static restoreFromSetting(data) {
-    if ( data && typeof data === "object" && data.id && data.skill && data.ability ) {
+    const results = data?.results;
+    if ( data && typeof data === "object"
+      && typeof data.id === "string" && data.id
+      && typeof data.skill === "string" && CONFIG.DND5E.skills?.[data.skill]
+      && typeof data.ability === "string" && data.ability
+      && results && typeof results === "object" && !Array.isArray(results) ) {
       GroupCheckManager.activeCheck = data;
       if ( game.user.isGM ) Hooks.callAll("dnd5e.groupCheckRender");
     } else {
@@ -177,25 +184,30 @@ export class GroupCheckManager {
   static async _onSocketMessage(data) {
     if ( !data || typeof data !== "object" ) return;
     switch ( data.operation ) {
-      case "start":
+      case "start": {
         if ( game.user.isGM ) return;
-        if ( !data.checkId || !data.skill || !data.ability ) return;
+        const skill = CONFIG.DND5E.skills?.[data.skill];
+        if ( typeof data.checkId !== "string" || !data.checkId || !skill ) return;
         GroupCheckManager.activeCheck = {
-          id: data.checkId, skill: data.skill, ability: data.ability, results: {}
+          id: data.checkId, skill: data.skill, ability: skill.ability, results: {}
         };
         Hooks.callAll("dnd5e.groupCheckStart", GroupCheckManager.activeCheck);
         break;
+      }
       case "result":
         if ( !game.user.isGM ) return;
-        if ( !data.actorId || typeof data.total !== "number" ) return;
+        if ( typeof data.actorId !== "string" || !data.actorId || !Number.isFinite(data.total) ) return;
         // Reject results tagged for a different check. A player who rolls at the moment the GM
         // ends one check and starts another would otherwise have that stale total recorded
         // against the new tally, since the emit side has no way to know the check was replaced.
         if ( data.checkId !== GroupCheckManager.activeCheck?.id ) return;
-        await GroupCheckManager.submitResult(data.actorId, data.actorName, data.total);
+        await GroupCheckManager.submitResult(
+          data.actorId, typeof data.actorName === "string" ? data.actorName : data.actorId, data.total
+        );
         break;
       case "end":
         if ( game.user.isGM ) return;
+        if ( typeof data.checkId !== "string" || data.checkId !== GroupCheckManager.activeCheck?.id ) return;
         const endedCheck = GroupCheckManager.activeCheck;
         GroupCheckManager.activeCheck = null;
         Hooks.callAll("dnd5e.groupCheckEnd", endedCheck);

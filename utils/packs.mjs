@@ -1,5 +1,6 @@
 import Datastore from "nedb-promises";
 import fs from "fs";
+import { randomBytes } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import logger from "fancy-log";
 import path from "path";
@@ -131,6 +132,15 @@ function cleanPackEntry(data, { clearSourceId=true }={}) {
 
 
 /**
+ * Generate a 16-character alphanumeric ID matching Foundry's document ID format.
+ * @returns {string}  A new unique ID.
+ */
+function generateId() {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  return Array.from(randomBytes(16), byte => alphabet[byte % alphabet.length]).join("");
+}
+
+/**
  * Attempts to find an existing matching ID for an item of this name, otherwise generates a new unique ID.
  * @param {object} data        Data for the entry that needs an ID.
  * @param {string} pack        Name of the pack to which this item belongs.
@@ -142,10 +152,12 @@ async function determineId(data, pack) {
   const db = DB_CACHE[db_path];
 
   try {
-    return await db.findOne({ name: data.name });
+    const existing = await db.findOne({ name: data.name });
+    if ( existing?._id ) return existing._id;
   } catch(err) {
-    return db.createNewId();
+    logger.warn(`Failed to read existing ID for "${data.name}" in ${pack}: ${err.message}`);
   }
+  return generateId();
 }
 
 /**
@@ -200,7 +212,7 @@ async function cleanPacks(packName, entryName) {
       if ( cleaned === existing ) continue;
 
       fs.rmSync(src, { force: true });
-      writeFile(src, cleaned, { mode: 0o664 });
+      await writeFile(src, cleaned, { mode: 0o664 });
     }
   }
 }

@@ -239,13 +239,19 @@ export default class Token5e extends Token {
 
     // Temporary hit points
     if ( temp > 0 ) {
-      bar.beginFill(c.temp, 1.0).lineStyle(1, blk, 1.0).drawRoundedRect(bs1, bs1, (tempPct*w)-(2*bs1), h-(2*bs1), 1);
+      const tempWidth = Math.max(0, (tempPct*w)-(2*bs1));
+      if ( tempWidth > 0 ) {
+        bar.beginFill(c.temp, 1.0).lineStyle(1, blk, 1.0).drawRoundedRect(bs1, bs1, tempWidth, h-(2*bs1), 1);
+      }
     }
 
     // Armor Mastery hit points — drawn last on top with transparency so THP shows through
     if ( armor > 0 ) {
       const ahpPct = displayMax > 0 ? Math.clamped(armor, 0, displayMax) / displayMax : 0;
-      bar.beginFill(c.armor, 1).lineStyle(1, blk, 1.0).drawRoundedRect(bs1, bs1, (ahpPct*w)-(2*bs1), h-(2*bs1), 1);
+      const armorWidth = Math.max(0, (ahpPct*w)-(2*bs1));
+      if ( armorWidth > 0 ) {
+        bar.beginFill(c.armor, 1).lineStyle(1, blk, 1.0).drawRoundedRect(bs1, bs1, armorWidth, h-(2*bs1), 1);
+      }
     }
 
     // Set position

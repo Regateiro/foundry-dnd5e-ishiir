@@ -7,6 +7,7 @@
 import { assert, waitFor, withGM, withoutGM } from "../shared.mjs";
 import Token5e from "../../module/canvas/token.mjs";
 import { GroupCheckManager } from "../../module/canvas/group-check.mjs";
+import GroupCheckApplication from "../../module/applications/group-check.mjs";
 import AbilityTemplate from "../../module/canvas/ability-template.mjs";
 import TokenDocument5e from "../../module/documents/token.mjs";
 import { getHPPoolValue } from "../../module/utils.mjs";
@@ -131,6 +132,13 @@ async function testGroupCheck() {
   const settingsWrites = [];
   const messages = [];
 
+  // UI hooks must be registered during system initialization, before any instance exists.
+  const renderHookCount = Hooks.events?.["dnd5e.groupCheckRender"]?.length ?? 0;
+  results.render_hook_registered = assert(true, renderHookCount > 0);
+  GroupCheckApplication.initialize();
+  results.render_hook_idempotent = assert(renderHookCount,
+    Hooks.events?.["dnd5e.groupCheckRender"]?.length ?? 0);
+
   if ( game.socket && originalEmit ) {
     // Only swallow the system's own group-check channel; document operations use other
     // channels and must still reach the server or their promises never resolve.
@@ -196,11 +204,36 @@ async function testGroupCheck() {
       results.cancel_clears = assert(true, !GroupCheckManager.isActive());
       results.cancel_no_message = assert(0, messages.length - beforeZero);
 
+      // Invalid skill names are ignored instead of throwing.
+      await GroupCheckManager.start("not-a-skill");
+      results.start_invalid_skill_ignored = assert(true, GroupCheckManager.getActiveCheck() === null);
+
+      // Non-finite socket totals are ignored.
+      await GroupCheckManager.start("ste");
+      await GroupCheckManager._onSocketMessage({
+        operation: "result",
+        checkId: GroupCheckManager.activeCheck.id,
+        actorId: "actor-nan",
+        actorName: "NaN Actor",
+        total: Number.NaN
+      });
+      results.non_finite_total_ignored = assert(true,
+        !GroupCheckManager.activeCheck.results["actor-nan"]);
+      await GroupCheckManager.cancel();
+
       // Restore validation
       GroupCheckManager.restoreFromSetting({ id: "restored", skill: "prc", ability: "wis", results: {} });
       results.restore_valid = assert("restored", GroupCheckManager.getActiveCheck()?.id);
       GroupCheckManager.restoreFromSetting("not-an-object");
       results.restore_invalid = assert(true, GroupCheckManager.getActiveCheck() === null);
+      GroupCheckManager.restoreFromSetting({
+        id: "bad-results", skill: "prc", ability: "wis", results: null
+      });
+      results.restore_invalid_results = assert(true, GroupCheckManager.getActiveCheck() === null);
+      GroupCheckManager.restoreFromSetting({
+        id: "bad-skill", skill: "not-a-skill", ability: "wis", results: {}
+      });
+      results.restore_invalid_skill = assert(true, GroupCheckManager.getActiveCheck() === null);
 
       // GM ignores socket start (it only matters for players)
       await GroupCheckManager._onSocketMessage({ operation: "start", checkId: "x", skill: "prc", ability: "wis" });
@@ -211,9 +244,19 @@ async function testGroupCheck() {
     await withoutGM(async () => {
       GroupCheckManager.activeCheck = null;
       await GroupCheckManager._onSocketMessage({
+        operation: "start", checkId: "bad-skill", skill: "not-a-skill", ability: "wis"
+      });
+      results.player_socket_invalid_skill_ignored = assert(true, GroupCheckManager.getActiveCheck() === null);
+      await GroupCheckManager._onSocketMessage({
         operation: "start", checkId: "player-check", skill: "prc", ability: "wis"
       });
       results.player_socket_start = assert("player-check", GroupCheckManager.getActiveCheck()?.id);
+      await GroupCheckManager._onSocketMessage({ operation: "end", checkId: "stale-check" });
+      results.player_socket_stale_end_ignored = assert("player-check",
+        GroupCheckManager.getActiveCheck()?.id);
+      await GroupCheckManager._onSocketMessage({ operation: "end" });
+      results.player_socket_missing_id_end_ignored = assert("player-check",
+        GroupCheckManager.getActiveCheck()?.id);
       await GroupCheckManager._onSocketMessage({ operation: "end", checkId: "player-check" });
       results.player_socket_end = assert(true, GroupCheckManager.getActiveCheck() === null);
 
@@ -237,6 +280,11 @@ async function testGroupCheck() {
   }
   finally {
     GroupCheckManager.activeCheck = null;
+    try {
+      await GroupCheckApplication.getInstance().close({force: true});
+    } catch(err) {
+      console.warn("Failed to close group check test window", err);
+    }
     if ( game.socket && originalEmit ) game.socket.emit = originalEmit;
     game.settings.set = originalSet;
     ChatMessage.create = originalCreate;

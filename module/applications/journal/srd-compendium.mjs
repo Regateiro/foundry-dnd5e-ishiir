@@ -30,7 +30,8 @@ export default class SRDCompendium extends Compendium {
     const data = await super.getData(options);
     const documents = await this.collection.getDocuments();
     const getOrder = o => ({chapter: 0, appendix: 100}[o.flags?.dnd5e?.type] ?? 200) + (o.flags?.dnd5e?.position ?? 0);
-    data.disclaimer = this.collection.get(this.constructor._SPECIAL_PAGES.disclaimer).pages.contents[0].text.content;
+    const disclaimer = this.collection.get(this.constructor._SPECIAL_PAGES.disclaimer);
+    data.disclaimer = disclaimer?.pages?.contents?.[0]?.text?.content ?? "";
     data.chapters = documents.reduce((arr, entry) => {
       const type = entry.getFlag("dnd5e", "type");
       if ( !type ) return arr;
@@ -39,12 +40,20 @@ export default class SRDCompendium extends Compendium {
       arr.push(e);
       return arr;
     }, []).sort((a, b) => getOrder(a) - getOrder(b));
-    // Add spells A-Z to the end of Chapter 10.
-    const spellList = this.collection.get(this.constructor._SPECIAL_PAGES.spellList);
-    data.chapters[9].pages.push({_id: spellList.id, name: spellList.name, entry: true});
-    // Add magic items A-Z to the end of Chapter 11.
-    const magicItemList = this.collection.get(this.constructor._SPECIAL_PAGES.magicItemList);
-    data.chapters[10].pages.push({_id: magicItemList.id, name: magicItemList.name, entry: true});
+
+    // Add the spells and magic items indexes to the end of their chapters when present.
+    const addPageLink = (position, pageId) => {
+      const chapter = data.chapters.find(chapter => {
+        const flags = chapter.flags?.dnd5e;
+        return (flags?.type === "chapter") && (flags?.position === position);
+      });
+      const page = this.collection.get(pageId);
+      if ( !chapter || !page ) return;
+      chapter.pages ??= [];
+      chapter.pages.push({_id: page.id, name: page.name, entry: true});
+    };
+    addPageLink(10, this.constructor._SPECIAL_PAGES.spellList);
+    addPageLink(11, this.constructor._SPECIAL_PAGES.magicItemList);
     return data;
   }
 
