@@ -16,6 +16,7 @@
     "@babel/eslint-parser": "^8.1.8",
     "@foundryvtt/foundryvtt-cli": "^3.0.5",
     "@rollup/plugin-node-resolve": "^16.1.0",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "eslint": "^10.17.0",
     "eslint-plugin-jsdoc": "^65.8.4",
     "fancy-log": "^2.0.0",

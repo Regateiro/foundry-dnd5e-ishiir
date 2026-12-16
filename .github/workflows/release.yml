@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
 
 
     # Set up our some variables for future use
@@ -73,7 +73,7 @@ jobs:
 
     # Set up Node
     - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v7
       with:
         node-version: '24.x'
         cache: 'npm'
@@ -103,7 +103,7 @@ jobs:
     # Create a release for this specific version
     - name: Update Release with Files
       id: create_version_release
-      uses: ncipollo/release-action@v1
+      uses: ncipollo/release-action@v1.21.0
       with:
         allowUpdates: true # Set this to false if you want to prevent updating existing releases
         name: ${{steps.get_vars.outputs.TAG_NAME}}

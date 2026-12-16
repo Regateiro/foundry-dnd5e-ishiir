@@ -1,6 +1,7 @@
 import babelParser from "@babel/eslint-parser";
 import globals from "globals";
 import jsdoc from "eslint-plugin-jsdoc";
+import stylistic from "@stylistic/eslint-plugin";
 
 export default [
   {
@@ -21,27 +22,23 @@ export default [
         ...globals.jquery
       }
     },
-    plugins: { jsdoc },
+    plugins: { jsdoc, "@stylistic": stylistic },
     rules: {
-      "array-bracket-spacing": [
-        "warn",
-        "never"
-      ],
       "array-callback-return": "warn",
-      "arrow-spacing": "warn",
-      "comma-dangle": [
+      "@stylistic/arrow-spacing": "warn",
+      "@stylistic/comma-dangle": [
         "warn",
         "never"
       ],
-      "comma-style": "warn",
-      "computed-property-spacing": "warn",
+      "@stylistic/comma-style": "warn",
+      "@stylistic/computed-property-spacing": "warn",
       "constructor-super": "error",
       "default-param-last": "warn",
-      "dot-location": [
+      "@stylistic/dot-location": [
         "warn",
         "property"
       ],
-      "eol-last": [
+      "@stylistic/eol-last": [
         "error",
         "always"
       ],
@@ -49,14 +46,14 @@ export default [
         "warn",
         "smart"
       ],
-      "func-call-spacing": "warn",
+      "@stylistic/function-call-spacing": "warn",
       "func-names": [
         "warn",
         "never"
       ],
       "getter-return": "warn",
-      "lines-between-class-members": "warn",
-      "new-parens": [
+      "@stylistic/lines-between-class-members": "warn",
+      "@stylistic/new-parens": [
         "warn",
         "always"
       ],
@@ -105,12 +102,12 @@ export default [
       "no-lone-blocks": "warn",
       "no-lonely-if": "warn",
       "no-misleading-character-class": "warn",
-      "no-mixed-operators": "warn",
+      "@stylistic/no-mixed-operators": "warn",
       "no-multi-str": "warn",
-      "no-multiple-empty-lines": "warn",
+      "@stylistic/no-multiple-empty-lines": "warn",
       "no-new-func": "warn",
-      "no-new-object": "warn",
-      "no-new-symbol": "warn",
+      "no-object-constructor": "warn",
+      "no-new-native-nonconstructor": "warn",
       "no-new-wrappers": "warn",
       "no-nonoctal-decimal-escape": "warn",
       "no-obj-calls": "warn",
@@ -159,30 +156,30 @@ export default [
       "no-useless-return": "warn",
       "no-var": "warn",
       "no-void": "warn",
-      "no-whitespace-before-property": "warn",
+      "@stylistic/no-whitespace-before-property": "warn",
       "prefer-numeric-literals": "warn",
       "prefer-object-spread": "warn",
       "prefer-regex-literals": "warn",
       "prefer-spread": "warn",
-      "rest-spread-spacing": [
+      "@stylistic/rest-spread-spacing": [
         "warn",
         "never"
       ],
-      "semi-spacing": "warn",
-      "semi-style": [
+      "@stylistic/semi-spacing": "warn",
+      "@stylistic/semi-style": [
         "warn",
         "last"
       ],
-      "space-unary-ops": [
+      "@stylistic/space-unary-ops": [
         "warn",
         {
           words: true,
           nonwords: false
         }
       ],
-      "switch-colon-spacing": "warn",
+      "@stylistic/switch-colon-spacing": "warn",
       "symbol-description": "warn",
-      "template-curly-spacing": [
+      "@stylistic/template-curly-spacing": [
         "warn",
         "never"
       ],
@@ -203,11 +200,11 @@ export default [
           requireStringLiterals: true
         }
       ],
-      "wrap-iife": [
+      "@stylistic/wrap-iife": [
         "warn",
         "inside"
       ],
-      "arrow-parens": [
+      "@stylistic/arrow-parens": [
         "warn",
         "as-needed",
         {
@@ -221,17 +218,17 @@ export default [
           ignoreConsecutiveComments: true
         }
       ],
-      "comma-spacing": "warn",
+      "@stylistic/comma-spacing": "warn",
       "dot-notation": "warn",
-      indent: [
+      "@stylistic/indent": [
         "warn",
         2,
         {
           SwitchCase: 1
         }
       ],
-      "key-spacing": "warn",
-      "keyword-spacing": [
+      "@stylistic/key-spacing": "warn",
+      "@stylistic/keyword-spacing": [
         "warn",
         {
           overrides: {
@@ -242,7 +239,7 @@ export default [
           }
         }
       ],
-      "max-len": [
+      "@stylistic/max-len": [
         "warn",
         {
           code: 120,
@@ -258,22 +255,22 @@ export default [
           enforceForLogicalOperands: true
         }
       ],
-      "no-extra-semi": "warn",
-      "no-multi-spaces": [
+      "@stylistic/no-extra-semi": "warn",
+      "@stylistic/no-multi-spaces": [
         "warn",
         {
           ignoreEOLComments: true
         }
       ],
-      "no-tabs": "warn",
+      "@stylistic/no-tabs": "warn",
       "no-throw-literal": "error",
-      "no-trailing-spaces": "warn",
+      "@stylistic/no-trailing-spaces": "warn",
       "no-useless-escape": "warn",
       "no-unused-vars": ["warn", {
         args: "none",
         caughtErrors: "none"
       }],
-      "nonblock-statement-body-position": [
+      "@stylistic/nonblock-statement-body-position": [
         "warn",
         "beside"
       ],
@@ -281,7 +278,7 @@ export default [
         "warn",
         "never"
       ],
-      "operator-linebreak": [
+      "@stylistic/operator-linebreak": [
         "warn",
         "before",
         {
@@ -293,35 +290,36 @@ export default [
         }
       ],
       "prefer-template": "warn",
-      "quote-props": [
+      "@stylistic/quote-props": [
         "warn",
         "as-needed",
         {
           keywords: false
         }
       ],
-      quotes: [
+      "@stylistic/quotes": [
         "warn",
         "double",
         {
           avoidEscape: true,
-          allowTemplateLiterals: false
+          allowTemplateLiterals: "never"
         }
       ],
-      semi: "warn",
-      "space-before-blocks": [
+      "@stylistic/semi": "warn",
+      "@stylistic/space-before-blocks": [
         "warn",
         "always"
       ],
-      "space-before-function-paren": [
+      "@stylistic/space-before-function-paren": [
         "warn",
         {
           anonymous: "never",
           named: "never",
-          asyncArrow: "always"
+          asyncArrow: "always",
+          catch: "never"
         }
       ],
-      "spaced-comment": "warn",
+      "@stylistic/spaced-comment": "warn",
       "jsdoc/check-access": "warn",
       "jsdoc/check-alignment": "warn",
       "jsdoc/check-examples": "off",
