@@ -594,8 +594,8 @@ export default class AdvancementManager extends Application {
 
         // Reverse step based on step type
         if ( (type === "delete") && this.step.item ) this.clone.updateSource({items: [this.step.item]});
-        else if ( (type === "delete") && this.step.advancement ) this.advancement.item.createAdvancement(
-          this.advancement.typeName, this.advancement._source, { source: true }
+        else if ( (type === "delete") && this.step.advancement ) this.step.advancement.item.createAdvancement(
+          this.step.advancement.constructor.typeName, this.step.advancement._source, { source: true }
         );
         else if ( type === "reverse" ) await flow.advancement.restore(flow.level, flow.retainedData);
         else if ( flow ) await flow.retainData(await flow.advancement.reverse(flow.level));
@@ -675,9 +675,25 @@ export default class AdvancementManager extends Application {
       return this.close({ skipConfirmation: true });
     }
 
+    // Report net resource changes for consumers of update options (e.g. scrolling damage text)
+    const resourceDeltas = {};
+    for ( const [key, path] of [
+      ["ahp", "system.attributes.hp.armor"],
+      ["thp", "system.attributes.hp.temp"],
+      ["hp", "system.attributes.hp.value"],
+      ["fp", "system.resources.legres.value"]
+    ] ) {
+      const next = foundry.utils.getProperty(updates, path);
+      if ( !Number.isFinite(next) ) continue;
+      const current = Number(foundry.utils.getProperty(this.actor, path));
+      resourceDeltas[key] = Number(next) - (Number.isFinite(current) ? current : 0);
+    }
+
     // Apply changes from clone to original actor
+    const updateOptions = { isAdvancement: true };
+    if ( Object.keys(resourceDeltas).length ) updateOptions.deltas = resourceDeltas;
     await Promise.all([
-      this.actor.update(updates, { isAdvancement: true }),
+      this.actor.update(updates, updateOptions),
       this.actor.createEmbeddedDocuments("Item", toCreate, { keepId: true, isAdvancement: true }),
       this.actor.updateEmbeddedDocuments("Item", toUpdate, { isAdvancement: true }),
       this.actor.deleteEmbeddedDocuments("Item", toDelete, { isAdvancement: true })

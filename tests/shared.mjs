@@ -67,6 +67,95 @@ export function withoutGM(fn) {
   return withGM(fn, false);
 }
 
+/* -------------------------------------------- */
+/*  Source inspection helpers                   */
+/* -------------------------------------------- */
+
+/**
+ * Cached contents of the compiled bundle, once resolved.
+ * @type {string|null}
+ */
+let bundledSourceCache = null;
+
+/**
+ * Is the provided content the source entry point (which still imports `./module/...`) rather than
+ * the compiled bundle?
+ *
+ * The pattern is anchored to a real import line and written as a regex so that the check does not
+ * match itself once the tests are bundled: the compiled release bundle contains this function's
+ * source text.
+ * @param {string} content  File contents.
+ * @returns {boolean}
+ */
+function isSourceEntry(content) {
+  return /(^|\n)import DND5E from "\.\/module\/config\.mjs";/.test(content);
+}
+
+/**
+ * Read the bundled system code which contains all module code inlined.
+ *
+ * The build keeps the bundle as `dnd5e-compiled.mjs`. A release install ships that same bundle
+ * renamed to `dnd5e.mjs` (the release workflow moves it) and omits the `module/` sources, so the
+ * reader must accept either location. The result is cached because every test group reads the
+ * same bundle.
+ *
+ * Falls back to individual module files for development setups that use source entry points.
+ *
+ * @param {string} [modulePath]  Optional path to an individual module file for fallback.
+ * @returns {Promise<string|null>}  The file content, or null if unavailable.
+ */
+export async function readBundledSource(modulePath) {
+  if ( bundledSourceCache ) return bundledSourceCache;
+
+  const fs = globalThis.fs;
+  const moduleUrl = new URL(import.meta.url);
+  const rootUrl = moduleUrl.pathname.endsWith("/dnd5e.mjs")
+    ? new URL("./", moduleUrl)
+    : new URL("../", moduleUrl);
+  // Release installs have the bundle at dnd5e.mjs; development builds keep dnd5e-compiled.mjs.
+  const bundleFiles = ["dnd5e.mjs", "dnd5e-compiled.mjs"];
+
+  if ( fs ) {
+    for ( const file of bundleFiles ) {
+      try {
+        const content = fs.readFileSync(new URL(file, rootUrl), "utf8");
+        if ( content && !isSourceEntry(content) ) {
+          bundledSourceCache = content;
+          return content;
+        }
+      } catch{}
+    }
+  }
+  for ( const file of bundleFiles ) {
+    try {
+      const resp = await fetch(`systems/dnd5e/${file}`);
+      if ( resp.ok ) {
+        const content = await resp.text();
+        if ( content && !isSourceEntry(content) ) {
+          bundledSourceCache = content;
+          return content;
+        }
+      }
+    } catch{}
+  }
+
+  // Fallback: try an individual source file for development setups without a built bundle.
+  if ( modulePath ) {
+    const relative = modulePath.replace(/^\.\.\//, "");
+    if ( fs ) {
+      try {
+        return fs.readFileSync(new URL(relative, rootUrl), "utf8");
+      } catch{}
+    }
+    try {
+      const resp = await fetch(`systems/dnd5e/${relative}`);
+      if ( resp.ok ) return await resp.text();
+    } catch{}
+  }
+
+  return null;
+}
+
 /**
  * Walk a nested results object and collect all failing test paths with their expected/actual values.
  * @param {object} obj The results object to walk

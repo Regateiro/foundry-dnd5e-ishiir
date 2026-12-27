@@ -10,6 +10,18 @@ Cloning this repository and either placing it in or symlinking it to your `Data/
 
 If your system supports `npm`, you can run the following commands from the root of the project to get set up:
 
+### `make help`
+
+Lists the Makefile development targets. Common workflows are available through
+`make build`, `make lint`, `make format`, `make format-check`, `make check`,
+`make test`, `make install`, and `make release`. `make test` runs all runtime
+suites plus the browser-driven visual and socket smoke checks; use
+`make test SUITES="..."` to run selected runtime suites, or
+`make test-manual ARGS="--mode ..."` for individual smoke checks. Local-only
+credentials such as `AUTH_TOKEN`, `FOUNDRY_GM_USER`, `FOUNDRY_GM_PASSWORD`,
+`FOUNDRY_PLAYER_USER`, and `FOUNDRY_PLAYER_PASSWORD` can be placed in the
+ignored `PrivateRules.mak` file rather than exported in the shell.
+
 ### `npm install`
 
 Installs all dependencies needed to run developer tooling scripts.
@@ -25,7 +37,7 @@ Runs all relevant build scripts:
 
 Converts the LESS in `./less` to the final `dnd5e.css`.
 
-### `npm run build:watch`
+### `npm run watch`
 
 Runs the LESS -> CSS builder in watch mode so that changes made to the LESS files will automatically compile to CSS.
 
@@ -115,8 +127,9 @@ To contribute code, [fork this project](https://docs.github.com/en/get-started/q
 
 Please attempt to follow code style present throughout the project. An ESLint profile is included to help with maintaining a consistent code style. All warnings presented by the linter should be resolved before an PR is submitted.
 
-- `npm run lint` - Run the linter and display any issues found.
-- `npm run lint:fix` - Automatically fix any code style issues that can be fixed.
+- `make lint` / `npm run lint` - Run JavaScript and Python lint checks.
+- `make format` / `npm run lint:fix` - Automatically fix formatting and style issues.
+- `make check` - Run linting and build checks.
 
 ### Linked Issues
 

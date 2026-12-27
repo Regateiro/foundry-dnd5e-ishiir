@@ -970,13 +970,22 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    * @returns {Promise<Actor5e>}  A Promise which resolves once the damage has been applied
    */
   async applyDamage(amount=0, multiplier=1) {
-    amount = Math.floor(parseInt(amount) * multiplier);
     const hp = this.system.attributes.hp;
-    const fp = this.system.resources.legres;
     if ( !hp ) {
       console.warn("applyDamage called on actor without HP data", this.id, this.name);
       return this;
     }
+
+    const parsedAmount = parseInt(amount);
+    amount = Math.floor(parsedAmount * multiplier);
+    if ( !Number.isFinite(amount) ) {
+      ui.notifications.warn(game.i18n.format("DND5E.InvalidHPValue", { value: amount }));
+      return this;
+    }
+
+    // Resource updates are read-modify-write operations against absolute pools. A single writer
+    // is assumed for an actor; concurrent updates from multiple clients are not serialized.
+    const fp = this.system.resources?.legres;
 
     // Variable to track the amount of damage to still be applied
     let damage = amount;
@@ -1030,12 +1039,12 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
     // (irrelevant at this point since HP is the last to be deducted)
     // damage -= (upperHP - newHP);
 
-    // Update the Actor
+    // Update the Actor. Vehicles have no Armor Mastery field, so only include it when present.
     const updates = {
-      "system.attributes.hp.armor": newAHP,
       "system.attributes.hp.temp": newTHP,
       "system.attributes.hp.value": newHP
     };
+    if ( "armor" in hp ) updates["system.attributes.hp.armor"] = newAHP;
 
     // Fortitude Points are an NPC-only mechanic, so `fp` is undefined for characters (whose
     // `resources` schema has only primary/secondary/tertiary — see
@@ -1073,7 +1082,9 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
 
     // Update the actor if the new amount is greater than the current
     const tmp = parseInt(hp.temp) || 0;
-    return amount > tmp ? this.update({"system.attributes.hp.temp": amount}) : this;
+    return amount > tmp
+      ? this.update({"system.attributes.hp.temp": amount}, { deltas: { thp: amount - tmp } })
+      : this;
   }
 
   /* -------------------------------------------- */
@@ -1599,7 +1610,15 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
      */
     if ( Hooks.call("dnd5e.rollDeathSave", this, roll, details) === false ) return roll;
 
-    if ( !foundry.utils.isEmpty(details.updates) ) await this.update(details.updates);
+    if ( !foundry.utils.isEmpty(details.updates) ) {
+      const updateOptions = {};
+      if ( "system.attributes.hp.value" in details.updates ) {
+        updateOptions.deltas = {
+          hp: details.updates["system.attributes.hp.value"] - this.system.attributes.hp.value
+        };
+      }
+      await this.update(details.updates, updateOptions);
+    }
 
     // Display success/failure chat message
     if ( details.chatString ) {
@@ -1966,6 +1985,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    * @property {boolean} [autoHD]             Should hit dice be spent automatically during a short rest?
    * @property {number} [autoHDThreshold]     How many hit points should be missing before hit dice are
    *                                          automatically spent during a short rest.
+   * @property {boolean} [recoverArmorMastery=false]  Should armor mastery temporary hit points be recovered?
    */
 
   /**
@@ -1992,7 +2012,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    */
   async shortRest(config={}) {
     config = foundry.utils.mergeObject({
-      dialog: true, chat: true, newDay: false, autoHD: false, autoHDThreshold: 3
+      dialog: true, chat: true, newDay: false, autoHD: false, autoHDThreshold: 3, recoverArmorMastery: false
     }, config);
 
     /**
@@ -2036,7 +2056,7 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
    */
   async longRest(config={}) {
     config = foundry.utils.mergeObject({
-      dialog: true, chat: true, newDay: true
+      dialog: true, chat: true, newDay: true, recoverArmorMastery: false
     }, config);
 
     /**
@@ -2122,8 +2142,26 @@ export default class Actor5e extends SystemDocumentMixin(Actor) {
      */
     if ( Hooks.call("dnd5e.preRestCompleted", this, result) === false ) return result;
 
+    // Compute net resource changes so consumers of update options can display them on every client
+    const resourceDeltas = {};
+    for ( const [key, path] of [
+      ["ahp", "system.attributes.hp.armor"],
+      ["thp", "system.attributes.hp.temp"],
+      ["hp", "system.attributes.hp.value"],
+      ["fp", "system.resources.legres.value"]
+    ] ) {
+      const next = Object.hasOwn(result.updateData, path)
+        ? result.updateData[path]
+        : foundry.utils.getProperty(result.updateData, path);
+      if ( !Number.isFinite(next) ) continue;
+      const current = Number(foundry.utils.getProperty(this, path));
+      resourceDeltas[key] = Number(next) - (Number.isFinite(current) ? current : 0);
+    }
+
     // Perform updates
-    await this.update(result.updateData, { isRest: true });
+    const updateOptions = { isRest: true };
+    if ( Object.keys(resourceDeltas).length ) updateOptions.deltas = resourceDeltas;
+    await this.update(result.updateData, updateOptions);
     await this.updateEmbeddedDocuments("Item", result.updateItems, { isRest: true });
 
     // Consume one rest from any effect with a rest-based duration, disabling those that ran out

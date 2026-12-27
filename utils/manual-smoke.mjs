@@ -2,17 +2,20 @@
 /**
  * Guided manual-smoke automation through the `agent-browser` CLI.
  *
- * The TestRunner suite covers state-level checks; this script covers the parts that need a
- * real browser session:
+ * State-level runtime checks run through the DevBridge personal module CLI (`npm test`).
+ * This script covers the parts that still need a real browser session:
  *
- * - `suite`   Join as TestRunner, wait for the automatic run, and print + persist the
- *             failure report. Exits non-zero when the report contains failures.
- * - `harness` Join as a GM (or reuse the current session), run the deployed runtime suites
- *             in-page, and print the failures. Useful for GM-only code paths and to run the
- *             suites outside the TestRunner account.
- * - `visual`  Join as a GM, create overlapping test tokens, take a screenshot, then clean up.
+ * - `suite`   Delegate to the DevBridge CLI `test` command (requires a live client with the
+ *             Dev Bridge module enabled). Kept as a compatibility alias for `npm test`.
+ * - `harness` Delegate to the DevBridge CLI for the system-features and personal-modules suites.
+ * - `visual`  Join as a GM, create multiple token-overlap scenarios using solid-color
+ *             token textures, capture and pixel-validate each screenshot, then clean up.
  * - `sockets` Log in as GM and a player in two isolated sessions, then verify group-check
  *             start/roll/end and Morby effect replication over real sockets.
+ *
+ * `--session` is the browser automation session name for the `visual` and `sockets` modes. The
+ * DevBridge modes authenticate with `FOUNDRY_PASSWORD`, `--user`/`--password`, or a Foundry cookie
+ * passed with `--bridge-session` (not the browser session name).
  *
  * Defaults to the raw `agent-browser` CLI (with a named `--session`). To target a harness
  * wrapper that exposes `agent_browser`, pass `--wrapper ing`.
@@ -23,6 +26,71 @@
  */
 
 import { spawnSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DEVBRIDGE_CLI = path.resolve(path.dirname(fileURLToPath(import.meta.url)),
+  "../personal_modules/DevBridge/cli.mjs");
+
+/**
+ * Build a solid-color SVG token texture as a data URI.
+ * @param {string} color  Hex color.
+ * @returns {string}  Data URI accepted by Foundry token textures.
+ */
+function solidColorTexture(color) {
+  const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'>"
+    + `<rect width="64" height="64" fill="${color}"/></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+}
+
+/**
+ * Read the pixel at a viewport coordinate from a screenshot and compare it with an expected color.
+ * @param {string} screenshotPath  PNG screenshot path.
+ * @param {{x: number, y: number}} point  Viewport/CSS coordinate.
+ * @param {{width: number, height: number}} viewport  Viewport dimensions.
+ * @param {string} expectedColor  Expected hex color.
+ * @param {number} [tolerance=40]  Maximum allowed per-channel difference.
+ * @returns {{actual: string, expected: string}}  Matched colors.
+ */
+function assertScreenshotPixel(screenshotPath, point, viewport, expectedColor, tolerance = 40) {
+  const script = `
+import sys
+from PIL import Image
+
+path, x, y, vw, vh, expected, tolerance = sys.argv[1:]
+x, y, vw, vh = float(x), float(y), float(vw), float(vh)
+tolerance = float(tolerance)
+expected = expected.lstrip("#")
+er, eg, eb = (int(expected[i:i + 2], 16) for i in (0, 2, 4))
+image = Image.open(path).convert("RGB")
+sx = image.width / vw
+sy = image.height / vh
+cx = max(0, min(image.width - 1, round(x * sx)))
+cy = max(0, min(image.height - 1, round(y * sy)))
+radius = 2
+pixels = []
+for py in range(max(0, cy - radius), min(image.height, cy + radius + 1)):
+    for px in range(max(0, cx - radius), min(image.width, cx + radius + 1)):
+        pixels.append(image.getpixel((px, py)))
+r = round(sum(p[0] for p in pixels) / len(pixels))
+g = round(sum(p[1] for p in pixels) / len(pixels))
+b = round(sum(p[2] for p in pixels) / len(pixels))
+actual = f"#{r:02x}{g:02x}{b:02x}"
+print(actual)
+raise SystemExit(0 if max(abs(r - er), abs(g - eg), abs(b - eb)) <= tolerance else 1)
+`;
+  const result = spawnSync("python3", [
+    "-c", script, screenshotPath, String(point.x), String(point.y),
+    String(viewport.width), String(viewport.height), expectedColor, String(tolerance)
+  ], { encoding: "utf8" });
+  if ( result.error ) throw result.error;
+  const actual = (result.stdout ?? "").trim();
+  if ( result.status !== 0 ) {
+    throw new Error(`Screenshot pixel mismatch: expected ${expectedColor}, got ${actual || "(unread)"} `
+      + `at (${Math.round(point.x)}, ${Math.round(point.y)}) in ${screenshotPath}`);
+  }
+  return { actual, expected: expectedColor };
+}
 
 /* -------------------------------------------- */
 /*  CLI                                         */
@@ -55,9 +123,15 @@ const MODE = String(args.mode ?? "suite");
 const WRAPPER = args.wrapper ? String(args.wrapper) : null;
 const CLI = String(args.cli ?? "agent-browser");
 const SESSION_NAME = String(args.session ?? "foundry");
+const BRIDGE_SESSION = args["bridge-session"] ?? args["foundry-session"];
 const SESSION_MODE = String(args["session-mode"] ?? "auto");
 const SESSION_ARGS = WRAPPER ? ["--session-mode", SESSION_MODE] : ["--session", SESSION_NAME];
 const TIMEOUT = Number(args.timeout ?? 90) * 1000;
+const DEFAULT_GM_USER = process.env.FOUNDRY_GM_USER ?? process.env.FOUNDRY_USER ?? "Gamemaster";
+const DEFAULT_GM_PASSWORD = process.env.FOUNDRY_GM_PASSWORD
+  ?? process.env.FOUNDRY_PASSWORD ?? "";
+const DEFAULT_PLAYER_USER = process.env.FOUNDRY_PLAYER_USER ?? "Player1";
+const DEFAULT_PLAYER_PASSWORD = process.env.FOUNDRY_PLAYER_PASSWORD ?? "";
 
 /* -------------------------------------------- */
 /*  agent_browser helpers                       */
@@ -249,154 +323,227 @@ async function login(user, password, sessionArgs = SESSION_ARGS) {
 }
 
 /* -------------------------------------------- */
-/*  Failure walking                             */
-/* -------------------------------------------- */
-
-/**
- * Walk a results tree and collect failing assertions.
- * @param {object} obj  Result object.
- * @param {string} [prefix]  Path prefix.
- * @returns {Array<{path: string, expected: *, actual: *}>}
- */
-function collectFailures(obj, prefix = "") {
-  const failures = [];
-  for ( const [key, value] of Object.entries(obj ?? {}) ) {
-    const path = prefix ? `${prefix}.${key}` : key;
-    if ( !value || (typeof value !== "object") || Array.isArray(value) ) continue;
-    if ( typeof value.passed === "boolean" ) {
-      if ( !value.passed ) failures.push({ path, expected: value.expected, actual: value.actual });
-    }
-    else failures.push(...collectFailures(value, path));
-  }
-  return failures;
-}
-
-/* -------------------------------------------- */
 /*  Modes                                       */
 /* -------------------------------------------- */
 
 /**
- * Join as TestRunner and print the automatic suite report.
+ * Run the DevBridge CLI test command with the current script's connection options.
+ * @param {string[]} [suites]  Suite names to run; omit to run all.
+ * @returns {number}  Exit code.
+ */
+function runDevBridgeTests(suites = []) {
+  const cliArgs = [DEVBRIDGE_CLI, "test", ...suites];
+  if ( args.url ) cliArgs.push("--url", String(args.url));
+  if ( BRIDGE_SESSION ) cliArgs.push("--session", String(BRIDGE_SESSION));
+  else {
+    if ( args.user ) cliArgs.push("--user", String(args.user));
+    if ( args.password !== undefined ) cliArgs.push("--password", String(args.password));
+  }
+  if ( args.client ) cliArgs.push("--client", String(args.client));
+  if ( args.world ) cliArgs.push("--world", String(args.world));
+  if ( args["data-dir"] ) cliArgs.push("--data-dir", String(args["data-dir"]));
+  if ( args.timeout !== undefined ) cliArgs.push("--timeout", String(args.timeout));
+  const env = { ...process.env };
+  if ( !BRIDGE_SESSION ) {
+    env.FOUNDRY_USER = args.user !== undefined ? String(args.user) : DEFAULT_GM_USER;
+    env.FOUNDRY_PASSWORD = args.password !== undefined
+      ? String(args.password) : DEFAULT_GM_PASSWORD;
+  }
+  const result = spawnSync(process.execPath, cliArgs, { stdio: "inherit", env });
+  if ( result.error ) throw result.error;
+  if ( result.signal ) throw new Error(`DevBridge CLI terminated by ${result.signal}`);
+  return result.status ?? 1;
+}
+
+/**
+ * Run the full runtime suite through DevBridge.
  * @returns {Promise<number>}  Exit code.
  */
 async function runSuiteMode() {
-  if ( !args["skip-login"] ) {
-    await login(String(args.user ?? "TestRunner"), String(args.password ?? ""));
-  }
-
-  const started = Date.now();
-  while ( Date.now() - started < TIMEOUT ) {
-    const state = evalJson("JSON.stringify({"
-      + "report: document.querySelector('.dnd5e-test-report textarea')?.value ?? null,"
-      + "passed: document.body.innerText.includes('All tests passed successfully!')"
-      + "})");
-    if ( state?.report ) {
-      process.stdout.write(`\n${state.report}\n`);
-      return /Total failures:\s*0/.test(state.report) ? 0 : 1;
-    }
-    if ( state?.passed ) {
-      process.stdout.write("All tests passed successfully!\n");
-      return 0;
-    }
-    await sleep(500);
-  }
-  throw new Error("Timed out waiting for the TestRunner report or success notification.");
+  return runDevBridgeTests();
 }
 
 /**
- * Run the deployed runtime suites in the current (GM) session.
+ * Run the system-features and personal-modules suites through DevBridge.
  * @returns {Promise<number>}  Exit code.
  */
 async function runHarnessMode() {
-  if ( !args["skip-login"] ) {
-    await login(String(args.user ?? "Gamemaster"), String(args.password ?? ""));
-  }
-
-  evalText(`
-    window.__smokeResult = null;
-    Promise.all([
-      import("/systems/dnd5e/tests/system-features/tests.mjs").then(m => m.runSystemFeatureTests()),
-      import("/systems/dnd5e/tests/personal-modules/tests.mjs").then(m => m.runPersonalModuleTests())
-    ]).then(([system, modules]) => { window.__smokeResult = { system, modules }; })
-      .catch(err => { window.__smokeResult = { error: String(err?.stack ?? err) }; });
-    "started";
-  `);
-
-  const started = Date.now();
-  let result = null;
-  while ( Date.now() - started < TIMEOUT ) {
-    result = evalJson("JSON.stringify(window.__smokeResult)");
-    if ( result && result !== "null" ) break;
-    await sleep(2000);
-  }
-  if ( !result || result === "null" ) throw new Error("Timed out waiting for the in-page suites.");
-
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-  if ( result.error ) return 1;
-  const failures = collectFailures(result);
-  if ( failures.length ) {
-    process.stderr.write(`\n${failures.length} failure(s):\n`);
-    for ( const failure of failures ) {
-      process.stderr.write(`- ${failure.path}\n  expected: ${JSON.stringify(failure.expected)}\n`
-        + `  actual:   ${JSON.stringify(failure.actual)}\n`);
-    }
-    return 1;
-  }
-  process.stdout.write("All in-page suites passed.\n");
-  return 0;
+  return runDevBridgeTests(["system-features", "personal-modules"]);
 }
 
 /**
- * Create overlapping tokens and take a screenshot for the visual checks.
+ * Create overlapping tokens for each sorting scenario and take a screenshot of each.
  * @returns {Promise<number>}  Exit code.
  */
 async function runVisualMode() {
   if ( !args["skip-login"] ) {
-    await login(String(args.user ?? "Gamemaster"), String(args.password ?? ""));
+    const user = args.user !== undefined ? String(args.user) : DEFAULT_GM_USER;
+    const password = args.password !== undefined
+      ? String(args.password) : DEFAULT_GM_PASSWORD;
+    await login(user, password);
   }
 
-  const setup = evalJson(`
+  const scenarios = [
+    {
+      id: "size",
+      expected: "Tiny NPC renders above Huge NPC",
+      expectedColor: "#00ff00",
+      tokens: [
+        { actor: "npc", name: "Huge NPC", width: 3, height: 3, elevation: 0, color: "#ff0000" },
+        { actor: "npc", name: "Tiny NPC", width: 0.5, height: 0.5, elevation: 0, color: "#00ff00" }
+      ]
+    },
+    {
+      id: "player-over-npc",
+      expected: "Player character renders above an equal-size NPC",
+      expectedColor: "#0000ff",
+      tokens: [
+        { actor: "hero", name: "Player Hero", width: 1, height: 1, elevation: 0, color: "#0000ff" },
+        { actor: "npc", name: "NPC", width: 1, height: 1, elevation: 0, color: "#ff0000" }
+      ]
+    },
+    {
+      id: "moved-npc-below-pc",
+      expected: "Player character renders above a recently moved equal-size NPC",
+      expectedColor: "#0000ff",
+      tokens: [
+        { actor: "hero", name: "Player Hero", width: 1, height: 1, elevation: 0, color: "#0000ff" },
+        { actor: "npc", name: "Moved NPC", width: 1, height: 1, elevation: 0, color: "#ff0000" }
+      ],
+      moveIndex: 1
+    },
+    {
+      id: "size-over-player",
+      expected: "Tiny moved NPC renders above a larger player character",
+      expectedColor: "#00ff00",
+      tokens: [
+        { actor: "npc", name: "Tiny NPC", width: 0.5, height: 0.5, elevation: 0, color: "#00ff00" },
+        { actor: "hero", name: "Player Hero", width: 1, height: 1, elevation: 0, color: "#0000ff" }
+      ],
+      moveIndex: 0
+    },
+    {
+      id: "elevation-over-size-player",
+      expected: "Higher-elevation Huge NPC renders above lower-elevation Tiny Hero",
+      expectedColor: "#ff0000",
+      tokens: [
+        { actor: "npc", name: "Huge NPC (elev 10)", width: 3, height: 3, elevation: 10, color: "#ff0000" },
+        { actor: "hero", name: "Tiny Hero (elev 0)", width: 0.5, height: 0.5, elevation: 0, color: "#0000ff" }
+      ]
+    },
+    {
+      id: "recently-moved",
+      expected: "Recently moved NPC renders above an otherwise identical older NPC",
+      expectedColor: "#ffff00",
+      tokens: [
+        { actor: "npc", name: "NPC Older", width: 1, height: 1, elevation: 0, color: "#ff0000" },
+        { actor: "npc", name: "NPC Recent", width: 1, height: 1, elevation: 0, color: "#ffff00" }
+      ],
+      moveIndex: 1
+    }
+  ];
+
+  const actors = evalJson(`
     (async () => {
       if ( !globalThis.game?.ready || !canvas?.scene ) return JSON.stringify({ error: "no-scene" });
-      const scene = canvas.scene;
-      const center = { x: canvas.stage.pivot.x, y: canvas.stage.pivot.y };
       const hero = await Actor.create({ name: "MT Smoke Hero", type: "character" });
       const npc = await Actor.create({ name: "MT Smoke NPC", type: "npc" });
-      const tokens = await scene.createEmbeddedDocuments("Token", [
-        { actorId: npc.id, actorLink: true, name: "MT Smoke Huge", x: center.x, y: center.y,
-          elevation: 0, width: 3, height: 3 },
-        { actorId: npc.id, actorLink: true, name: "MT Smoke Tiny", x: center.x, y: center.y,
-          elevation: 0, width: 0.5, height: 0.5 },
-        { actorId: hero.id, actorLink: true, name: "MT Smoke Hero", x: center.x + 120, y: center.y,
-          elevation: 0, width: 1, height: 1 },
-        { actorId: npc.id, actorLink: true, name: "MT Smoke NPC", x: center.x + 120, y: center.y,
-          elevation: 0, width: 1, height: 1 }
-      ]);
-      await new Promise(resolve => { setTimeout(resolve, 500); });
-      canvas.tokens.objects?.sortChildren?.();
-      window.__smokeVisual = { actorIds: [hero.id, npc.id], tokenIds: tokens.map(t => t.id) };
-      return JSON.stringify(window.__smokeVisual);
+      window.__smokeVisual = { actorIds: [hero.id, npc.id], tokenIds: [] };
+      return JSON.stringify({ heroId: hero.id, npcId: npc.id });
     })()
   `);
 
-  if ( setup?.error ) throw new Error(`Visual setup failed: ${setup.error}`);
+  if ( actors?.error ) throw new Error(`Visual setup failed: ${actors.error}`);
 
-  ab(["screenshot", ...SESSION_ARGS]);
-  process.stdout.write("Screenshot captured. Check token stacking (Tiny above Huge, Hero above NPC).\n");
+  try {
+    for ( const [index, scenario] of scenarios.entries() ) {
+      const tokens = scenario.tokens.map(({ actor, color, ...token }) => ({
+        actorId: actors[`${actor}Id`],
+        actorLink: true,
+        ...token,
+        texture: { src: solidColorTexture(color) }
+      }));
 
-  if ( !args.keep ) {
-    evalText(`
-      (async () => {
-        const data = window.__smokeVisual ?? {};
-        if ( canvas?.scene && data.tokenIds?.length ) {
-          await canvas.scene.deleteEmbeddedDocuments("Token", data.tokenIds);
-        }
-        if ( data.actorIds?.length ) await Actor.deleteDocuments(data.actorIds);
-        window.__smokeVisual = null;
-        return "cleaned";
-      })()
-    `);
-    process.stdout.write("Temporary visual tokens cleaned up.\n");
+      const created = evalJson(`
+        (async () => {
+          const specs = ${JSON.stringify(tokens)};
+          const center = { x: canvas.stage.pivot.x, y: canvas.stage.pivot.y };
+          const gridSize = canvas.grid?.size ?? canvas.dimensions?.size ?? 100;
+          const displayName = globalThis.CONST?.TOKEN_DISPLAY_MODES?.ALWAYS ?? 50;
+          const tokens = await canvas.scene.createEmbeddedDocuments("Token", specs.map(token => ({
+            ...token,
+            x: center.x - (token.width * gridSize) / 2,
+            y: center.y - (token.height * gridSize) / 2,
+            displayName,
+            displayBars: 0
+          })));
+          const ids = tokens.map(token => token.id);
+          window.__smokeVisual.tokenIds = ids;
+
+          const moveIndex = ${JSON.stringify(scenario.moveIndex ?? null)};
+          if ( moveIndex !== null ) {
+            const moved = tokens[moveIndex];
+            const originalX = moved.x;
+            await moved.update({ x: moved.x + gridSize });
+            await new Promise(resolve => { setTimeout(resolve, 25); });
+            await moved.update({ x: originalX });
+          }
+
+          await new Promise(resolve => { setTimeout(resolve, 500); });
+          canvas.tokens.objects?.sortChildren?.();
+          await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const point = canvas.stage.toGlobal(new PIXI.Point(center.x, center.y));
+          const rect = canvas.app.view.getBoundingClientRect();
+          return JSON.stringify({
+            ids,
+            point: { x: rect.left + point.x, y: rect.top + point.y },
+            viewport: { width: window.innerWidth, height: window.innerHeight }
+          });
+        })()
+      `);
+      if ( !created?.ids?.length ) throw new Error(`Visual setup failed for scenario "${scenario.id}"`);
+
+      const shot = ab(["screenshot", ...SESSION_ARGS]);
+      const screenshotPath = shot.match(/Screenshot saved to\s+([^\r\n]+\.png)/i)?.[1]?.trim();
+      if ( !screenshotPath ) {
+        throw new Error(`Could not determine screenshot path for scenario "${scenario.id}": ${shot}`);
+      }
+      const pixel = assertScreenshotPixel(screenshotPath, created.point, created.viewport, scenario.expectedColor);
+      process.stdout.write(`Visual check [${scenario.id}] passed. `
+        + `Expected: ${scenario.expected}. `
+        + `Center pixel ${pixel.actual} matched ${pixel.expected}.\n`);
+      process.stdout.write(`  Screenshot: ${screenshotPath}\n`);
+
+      const keepScenario = Boolean(args.keep) && (index === scenarios.length - 1);
+      if ( !keepScenario ) {
+        evalText(`
+          (async () => {
+            const ids = window.__smokeVisual?.tokenIds ?? [];
+            if ( canvas?.scene && ids.length ) {
+              await canvas.scene.deleteEmbeddedDocuments("Token", ids);
+            }
+            window.__smokeVisual.tokenIds = [];
+            return "cleaned";
+          })()
+        `);
+      }
+    }
+  }
+  finally {
+    if ( !args.keep ) {
+      evalText(`
+        (async () => {
+          const data = window.__smokeVisual ?? {};
+          if ( canvas?.scene && data.tokenIds?.length ) {
+            await canvas.scene.deleteEmbeddedDocuments("Token", data.tokenIds);
+          }
+          if ( data.actorIds?.length ) await Actor.deleteDocuments(data.actorIds);
+          window.__smokeVisual = null;
+          return "cleaned";
+        })()
+      `);
+      process.stdout.write("Temporary visual tokens cleaned up.\n");
+    }
   }
   return 0;
 }
@@ -420,10 +567,10 @@ async function runSocketsMode() {
   const playerSession = String(args["player-session"] ?? "foundry-player");
   const gmArgs = ["--session", gmSession];
   const playerArgs = ["--session", playerSession];
-  const gmUser = String(args["gm-user"] ?? "Gamemaster");
-  const playerUser = String(args["player-user"] ?? "Player1");
-  const gmPassword = String(args["gm-password"] ?? "");
-  const playerPassword = String(args["player-password"] ?? "");
+  const gmUser = String(args["gm-user"] ?? DEFAULT_GM_USER);
+  const playerUser = String(args["player-user"] ?? DEFAULT_PLAYER_USER);
+  const gmPassword = String(args["gm-password"] ?? DEFAULT_GM_PASSWORD);
+  const playerPassword = String(args["player-password"] ?? DEFAULT_PLAYER_PASSWORD);
 
   const results = [];
   const check = (label, passed, detail = "") => {
@@ -647,8 +794,8 @@ async function main() {
     }
   }
   finally {
-    // Close only sessions this script opened; an existing (--skip-login) session is left alone.
-    if ( !args.keep && !args["skip-login"] ) {
+    // DevBridge modes do not touch a browser, and visual/sockets leave explicit sessions alone.
+    if ( ["visual", "sockets"].includes(MODE) && !args.keep && !args["skip-login"] ) {
       try {
         ab(["close", ...SESSION_ARGS]);
       }

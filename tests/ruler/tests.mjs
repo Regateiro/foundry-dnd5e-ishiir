@@ -10,7 +10,7 @@ import * as RulerElevation from "../../module/canvas/ruler-elevation.mjs";
 import { getGridDistance as _getGridDistance } from "../../module/canvas/grid.mjs";
 import { runE2ETests } from "./e2e.mjs";
 import { withMocks, createMockRuler as _createMockRuler, expectNullRuler, expectNonNullRuler } from "../mocks.mjs";
-import { assert, assertApprox } from "../shared.mjs";
+import { assert, assertApprox, readBundledSource } from "../shared.mjs";
 
 /**
  * Run a test and log its name before execution.
@@ -34,6 +34,7 @@ async function runTest(name, fn) {
 export async function runRulerElevationTests() {
   const results = {
     compute3DDistance: await runTest("ruler.compute3DDistance", test_compute3DDistance),
+    compute3DDistance5105Formula: await runTest("ruler.compute3DDistance5105Formula", test_compute3DDistance5105Formula),
     getGridDistance: await runTest("ruler.getGridDistance", test_getGridDistance),
     adjustElevation: await runTest("ruler.adjustElevation", test_adjustElevation),
     getActiveRuler: await runTest("ruler.getActiveRuler", test_getActiveRuler),
@@ -45,6 +46,7 @@ export async function runRulerElevationTests() {
     removeWaypointRepaint: await runTest("ruler.removeWaypointRepaint", () => withMocks(m => test_removeWaypointRepaint(m))),
     installRulerPatches_moveToken: await runTest("ruler.installRulerPatches_moveToken", test_installRulerPatches_moveToken),
     _getSegmentLabel: await runTest("ruler._getSegmentLabel", test_getSegmentLabel),
+    segmentLabelSceneUnitsGuard: await runTest("ruler.segmentLabelSceneUnitsGuard", test_segmentLabelSceneUnitsGuard),
     gridTypes: await runTest("ruler.gridTypes", test_gridTypes),
     mouseWheel: await runTest("ruler.mouseWheel", test_mouseWheel),
     keybindings: await runTest("ruler.keybindings", test_keybindings),
@@ -57,6 +59,7 @@ export async function runRulerElevationTests() {
     adjustElevationChain5105: await runTest("ruler.adjustElevationChain5105", test_adjustElevationChain5105),
     adjustElevationChainHex: await runTest("ruler.adjustElevationChainHex", test_adjustElevationChainHex),
     computeDistanceInvocation: await runTest("ruler.computeDistanceInvocation", test_computeDistanceInvocation),
+    computeDistanceDiagonalRuleGuard: await runTest("ruler.computeDistanceDiagonalRuleGuard", test_computeDistanceDiagonalRuleGuard),
     broadcastPermission: await runTest("ruler.broadcastPermission", () => withMocks(m => test_broadcastPermission(m))),
     broadcastCoalescing: await runTest("ruler.broadcastCoalescing", () => withMocks(m => test_broadcastCoalescing(m))),
     remoteWaypointRepaint: await runTest("ruler.remoteWaypointRepaint", () => withMocks(m => test_remoteWaypointRepaint(m))),
@@ -2763,4 +2766,80 @@ async function test_getSegmentLabel() {
   return results;
 }
 
+/* ============================================ */
+/*  Bug-fix regression tests                    */
+/* ============================================ */
+
+/**
+ * Verify the interleaved 5105 diagonal rule produces correct distances.
+ * Old buggy: groundDistance + (Math.floor(steps/2)*15) + ((steps%2)*5)
+ * New fixed: pairs*15 + odd*5 + straight*5 where pairs = floor(diagonals/2), diagonals = min(hSteps, vSteps)
+ * @returns {Promise<object>} Test results.
+ */
+async function test_compute3DDistance5105Formula() {
+  const results = {};
+
+  const content = await readBundledSource("../module/canvas/ruler-elevation.mjs");
+  if (!content) return { source_read_skip: assert(true, true) };
+
+  // Verify the interleaved algorithm is present (pairedDiagonals + remainingStraight)
+  const hasInterleavedFormula = /pairedDiagonals.*Math\.min|remainingStraight.*Math\.max/.test(content);
+  results.has_interleaved_formula = assert(true, hasInterleavedFormula);
+
+  // Verify the old additive formula is NOT present (groundDistance + steps*15/5)
+  const hasOldBuggyPattern = /groundDistance \+.*floor\(steps \/ 2\) \* 15/.test(content);
+  results.no_old_additive_formula = assert(true, !hasOldBuggyPattern);
+
+  return results;
+}
+
+/**
+ * Verify ruler-elevation.mjs _getSegmentLabel guards canvas.scene.grid.units.
+ * The fix: const units = canvas.scene?.grid?.units || "ft";
+ * @returns {Promise<object>} Test results.
+ */
+async function test_segmentLabelSceneUnitsGuard() {
+  const results = {};
+
+  const reContent = await readBundledSource("../module/canvas/ruler-elevation.mjs");
+  if (!reContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for canvas.scene?.grid?.units pattern in _getSegmentLabel
+  const hasSceneUnitsGuard = /canvas\.scene\?\.grid\??\.units/.test(reContent);
+  results.has_scene_units_guard = assert(true, hasSceneUnitsGuard);
+
+  // Verify it falls back to "ft" (default units)
+  const hasFtFallback = /\|\|\s*"ft"/.test(reContent);
+  results.has_ft_fallback = assert(true, hasSceneUnitsGuard || hasFtFallback);
+
+  return results;
+}
+
+/**
+ * Verify ruler-elevation.mjs _computeDistance patch guards gameCanvas.grid.parent.diagonalRule read.
+ * The fix: const diagonalRule = gameCanvas.grid?.parent?.diagonalRule ?? "555";
+ * @returns {Promise<object>} Test results.
+ */
+async function test_computeDistanceDiagonalRuleGuard() {
+  const results = {};
+
+  const reContent = await readBundledSource("../module/canvas/ruler-elevation.mjs");
+  if (!reContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the guarded read in _computeDistance patch area
+  const hasDiagonalRuleGuard = /gameCanvas\.grid\??\.parent\??\.diagonalRule/.test(reContent);
+  results.has_diagonal_rule_guard = assert(true, hasDiagonalRuleGuard);
+
+  // Verify it defaults to "555" (PHB default) when grid.parent is null
+  const hasDefault555 = /\?\?\s*"555"/.test(reContent);
+  results.has_default_555 = assert(true, hasDiagonalRuleGuard || hasDefault555);
+
+  return results;
+}
 

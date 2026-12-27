@@ -4,11 +4,12 @@
 **Sieg5e** — a custom D&D 5th Edition game system for [Foundry Virtual Tabletop](https://foundryvtt.com). This is a fork/variant of the official `foundryvtt/dnd5e` system.
 
 - **System ID**: `dnd5e`
-- **Version**: 2.4.40
+- **Version**: 2.4.41
 - **Foundry compatibility**: minimum 10.303, verified on v10 (10.303) — the system targets V10 only
 - **Target platform**: Foundry VTT (server-side JavaScript)
 
 ## Build, Lint & Test
+- **Clone dependencies**: `git submodule update --init --recursive` (fetches `personal_modules/`)
 - **Build all assets**: `npm run build` (code + CSS + packs)
 - **Compile JavaScript**: `npm run build:code` (Rollup + sourcemap, inline dynamic imports)
 - **Generate CSS**: `npm run build:css` (lessc)
@@ -17,18 +18,21 @@
 - **Clean pack cache**: `npm run build:clean` (clean/format source JSON)
 - **Lint**: `npm run lint`
 - **Auto‑fix lint issues**: `npm run lint:fix`
+- **Run all tests**: `make test` (runtime suites through DevBridge plus `visual`/`sockets` smoke checks; uses GM/player credentials from `PrivateRules.mak`). For selected runtime suites only use `make test SUITES="actor ruler"`; for individual smoke modes use `make test-manual ARGS="--mode …"`.
+- **Make development targets**: `make build`, `make lint`, `make format`, `make format-check`, `make check`, `make clean`, `make test-manual`, `make help`
 - **Watch LESS for hot reload**: `npm run watch`
 - **Release**: `make release` (tags the current commit from `system.json` and pushes the tag; CI publishes the artefacts)
 
-- Tests are under `./tests/` and run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`.
+- Tests are under `./tests/` and run inside Foundry VTT through the DevBridge CLI (`npm test`). Main entry: `tests/tests.mjs`.
 
 ### Python Tooling (Pack Generation)
-- **Script**: `generate_ishiir_packs.py` — fetches external API data and generates compendium packs
+- **Script**: `generate_ishiir_packs.py` — imports external API source JSON and generates compendium packs; per-source manifests under `packs/src/.generated-packs.json` scope orphan pruning and stale `_stats` refresh
 - **Makefile targets**:
   - `make configure-env` — sets up `.venv` with nodeenv + npm
   - `make install` — rsync to local Foundry VTT dev environment
   - `make regenerate-packs-ishiir` — fetch API data → generate packs → build
-  - `make lint-py` — lint Python script (isort, black, flake8, pylint)
+  - `make lint-py` — check Python formatting and lint (isort, black, flake8, pylint)
+  - `make format` — auto-fix JavaScript and Python formatting
 
 ## Code Style & Conventions
 - **File format**: All source files are ES modules (`*.mjs`). They live at the repo root or under `module/`.
@@ -82,11 +86,28 @@
 ├── sieg5e-ishiir.json        # Generated pack source data (Ishiir)
 ├── sieg5e-arkaeos.json       # Generated pack source data (Arkaeos)
 ├── tests/                    # Foundry VTT test suite
+├── personal_modules/         # Git submodules deployed alongside the system
 ├── .github/workflows/        # CI (release.yml)
-├── Makefile                  # Dev shortcuts (install, lint, pack regen)
+├── Makefile                  # Dev shortcuts (build, lint, format, test, install, release)
 ├── CONTRIBUTING.md           # Contributor guidelines
 └── package.json              # Dev dependencies (Rollup, ESLint, LESS, etc.)
 ```
+
+## Personal Modules
+The personal modules live under `personal_modules/` as Git submodules and are
+built/deployed alongside the system by root `make install`:
+
+| Submodule | Purpose | Upstream |
+|-----------|---------|----------|
+| `BetterCombatDamage` | Per-resource scrolling combat text; consumes system `deltas` and `dhp` options | `Regateiro/BetterCombatDamage` |
+| `MonsterBlocks` | NPC statblock sheet, damage traits and rest/legendary-resistance tools | `Regateiro/MonsterBlocks` (fork of `zeel01/MonsterBlocks`) |
+| `MorbyActiveEffects` | Chat-command active effects with per-turn automation; only `game.users.activeGM` processes turn hooks | `Regateiro/MorbyActiveEffects` |
+| `DevBridge` | Local-only client dev bridge and on-demand runtime test CLI | `Regateiro/foundry-devbridge` |
+
+Each module maintains its own `CHANGELOG.md` (user notes), `README.md` or
+`readme.md` (developer notes), and `AGENTS.md` (agent notes). Commit changes in
+the module repository first, then update the parent submodule gitlink. DevBridge
+must never be enabled in production worlds or included in release packages.
 
 ## Compendium Packs
 The system ships with 19 packs defined in `system.json`:
@@ -136,7 +157,7 @@ The join page (`/join`) has these key elements (ref numbers vary per session):
 ing agent_browser snapshot -i
 
 # Select a selectable role from the combobox
-ing agent_browser select @<ref> TestRunner
+ing agent_browser select @<ref> Gamemaster
 
 # Fill password if user has one configured (see "Available Roles" below)
 ing agent_browser fill @<password-ref> <password>
@@ -167,14 +188,14 @@ Roles are configured in the world's `users.db` NEDB database (`~/.local/share/Fo
 
 | Role | Foundry Role ID | Can Run Tests | Can Modify Actors/Items | Can Use GM Tools |
 |------|-----------------|---------------|------------------------|------------------|
-| **Gamemaster** | `GAMEMASTER` (4) | No | Yes | Full access |
-| **TestRunner** | `ASSISTANT` (3) | Yes | Yes (all documents) | Limited (no world settings/admin) |
+| **Gamemaster** | `GAMEMASTER` (4) | Yes (via DevBridge) | Yes | Full access |
+| **TestRunner** | `ASSISTANT` (3) | Yes (via DevBridge) | Yes (all documents) | Limited (no world settings/admin) |
 | **Player1** | `PLAYER` (1) | No | No | No |
 | **Player2** | `PLAYER` (1) | No | No | No |
 
 > **Note:** All configured users have individual passwords set. When joining via `agent_browser`, you must enter the user's password in the Password field before clicking Join.
 >
-> **TestRunner is an Assistant GM** (`game.user.isGM === true`). Use the `withoutGM()` helper from `tests/shared.mjs` when a test needs the player-side branch of a GM/player guard; use `withGM()` only when the test must be explicit about the GM branch.
+> **TestRunner is an Assistant GM** (`game.user.isGM === true`). It no longer runs the test suite automatically; runtime tests are invoked through the DevBridge personal module CLI. Use the `withoutGM()` helper from `tests/shared.mjs` when a test needs the player-side branch of a GM/player guard; use `withGM()` only when the test must be explicit about the GM branch.
 
 ### Troubleshooting Browser Issues
 - **Stale refs after navigation**: Run `snapshot -i` to refresh ref mapping, then retry with new refs
@@ -899,9 +920,18 @@ ing agent_browser select @<combobox-ref> Gamemaster
 ing agent_browser click @<join-button-ref>
 ```
 
-> **TestRunner account**: the dedicated `TestRunner` user always executes the bundled runtime suite automatically when the world finishes loading — there is no setting or manual trigger. Per-suite failures are printed to the browser console and summarized in a notification. When anything fails (or the runner throws), a **report window** opens with the full plain-text report and a **Copy Report** button; paste that report verbatim into the chat or an issue.
+> **Runtime test suite (DevBridge)**: the system no longer auto-runs tests on `TestRunner` login. With a GM/connected client in the world and the `dev-bridge` module enabled, run the bundled runtime suite from the repository root:
 >
-> `make install` deploys the `tests/` directory so this works in the development world. Release packages and other minimal deployments omit `tests/`; when the suite is missing the system logs a console warning and skips it instead of failing the module import.
+> ```bash
+> make test                               # all suites through DevBridge (uses PrivateRules.mak)
+> make test SUITES="actor ruler"          # selected suites
+> npm test                                # direct CLI invocation
+> npm test -- actor ruler                 # selected suites without Make
+> ```
+>
+> `make test` reads the exported `FOUNDRY_GM_USER`/`FOUNDRY_GM_PASSWORD` and `FOUNDRY_PLAYER_USER`/`FOUNDRY_PLAYER_PASSWORD` variables from the ignored `PrivateRules.mak`: GM credentials authenticate DevBridge and the visual browser check, while the socket check logs in as both GM and player. Direct CLI invocations accept `FOUNDRY_GM_PASSWORD`/`FOUNDRY_PASSWORD` (or `--password`), or reuse an existing logged-in session with `--session <cookie-value>`; see `personal_modules/DevBridge/README.md`. Failures print expected/actual values and the test environment, and exit non-zero.
+>
+> `make install` builds/deploys the system, `tests/`, and all personal modules for the development world. Release packages omit tests and personal modules.
 
 ### 3. Verify Changes
 ```bash
@@ -924,10 +954,18 @@ cannot be exercised by the runtime suite. Before tagging a release, manually ver
 multi-client group check and remote ruler, token stacking and scrolling-text readability, Monster
 Blocks sheet/DAE layout, player-role visibility, and the release artifacts.
 
-The browser-only subset can be driven with `npm run test:manual`: `--mode suite` reads the
-TestRunner report, `--mode harness` runs the suites in the current GM session, `--mode visual`
-captures a token-stacking screenshot, and `--mode sockets` logs in as Gamemaster and Player1 in two
-isolated sessions to verify group-check start/roll/end and Morby effect replication over sockets.
+The browser-only subset can be driven with `npm run test:manual`: `--mode suite` delegates to the
+DevBridge CLI `test` command, `--mode harness` delegates the system-features and personal-modules
+suites to DevBridge, `--mode visual` uses solid-color token textures to capture and pixel-validate
+separate screenshots for token-overlap scenarios (size, player-over-NPC, moved NPC below equal-size
+PC, smaller moved NPC above larger PC, elevation-over-both and recently-moved; requires Python 3
+with Pillow), and `--mode sockets` logs in as Gamemaster and Player1 in two isolated sessions to
+verify group-check start/roll/end and Morby effect replication over sockets. In the
+`suite`/`harness` modes, `--session` selects the `agent-browser` session name for browser modes,
+while `--bridge-session <cookie>` supplies a Foundry session cookie to DevBridge. `make
+test-manual` passes the GM and player credential variables from `PrivateRules.mak` to the smoke
+script; visual mode uses GM credentials and socket mode uses each account's own credentials unless
+explicit flags override them.
 
 > **Tip**: If the browser session becomes stale (e.g., Foundry server restart, network issue), reconnect by re-joining from `/join` as described above.
 

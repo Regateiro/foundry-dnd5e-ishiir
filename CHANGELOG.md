@@ -1,350 +1,314 @@
 # Changelog
 
-All notable changes to the Sieg5e system (forked from Foundry VTT D&D5e) are documented here.
+All notable player- and GM-facing changes to the Sieg5e system are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
-and this project adheres to [Semantic Versioning](https://semver.org/).
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.4.41] - 2026-12-27
+
+### Fixed
+- Closing the group check tally window while it is still opening now waits for the window to finish opening and closes it once. Repeated open/close actions no longer hang or play overlapping animations.
+- Vehicles can now take damage and healing normally using their hit points and temporary hit points without needing Armor Mastery or Fortitude Points. Creatures without hit point data are left unchanged instead of causing an error.
+- Invalid damage or healing amounts now show a warning and leave hit point pools unchanged.
+- Custom d20 formulas that include minimum rolls or rerolls keep those modifiers. Formula-based advantage and disadvantage combine correctly with other sources: duplicate sources do not add extra dice, and opposing sources cancel to a normal single roll.
+- The token HUD hit point bar now uses the combined maximum for HP, temporary HP, Armor Mastery and Fortitude Points, matching the combined value shown. Typing that displayed number back into the HUD leaves the pool unchanged.
+- Short and long rests can now be configured to recover Armor Mastery; recovery remains off unless the rest is started with that option or the rest dialog's checkbox is ticked.
+- Ending or cancelling a group check while it is already closing no longer runs the shutdown twice. Editing a participant's tally result now refreshes the window immediately.
+- Cancelling or closing an area template preview now removes the preview controls cleanly and no longer interferes with other canvas right-click or mouse-wheel actions.
+- Advancement choices no longer open the wrong type when their name matches an unrelated system name. Going back from a deleted advancement in the level-up window now restores it correctly.
+- Grouped dropdown menus now show translated group labels.
+- Rich-text commands continue to work after reloading and are no longer registered twice. Changing the diagonal movement setting before loading a scene no longer logs an error. Validation warnings during startup are logged cleanly. Closing a group sheet no longer keeps links to former members, and stacking consumables while dropping items onto a sheet now finishes the quantity update before continuing.
+
+### Changed
+- Temporary HP changes, rest recovery, critical death-save revival and level-up hit point changes now display as scrolling combat text to all connected players and GMs using Better Combat Damage, instead of only the player who triggered the change.
+- Regenerating compendium content for one content source no longer deletes entries generated from other sources. Entries for the regenerated source are still added, refreshed or removed as needed, and outdated metadata is updated.
+- The automated runtime checks now also cover vehicle damage, invalid damage values, combined token HUD totals, custom/advantage d20 rolls, and token movement/rendering behavior (sort priority, movement tracking, HP bar layers and token effect rendering).
+- Runtime tests are now run on demand through the Dev Bridge development module instead of automatically when the TestRunner account logs in. Failures show expected and actual values plus environment details, and the test command exits with a failure status.
+  - From the repository root, `make test` or `npm test` runs all test suites, and selected suites can be named in the command.
+  - Local development has consistent Make targets for building, linting, formatting, testing, deploying and releasing, with separate GM and player credentials read from the private local rules file.
+  - Manual smoke checks for the system and personal modules use Dev Bridge; visual and multi-client checks still use browser automation.
+  - The visual smoke check now uses solid-color token textures, captures separate screenshots for size, player-vs-NPC, moved NPC under an equal-size PC, smaller moved NPC above a larger PC, elevation-over-both, and recently-moved combinations, and validates each expected top-token color by sampling the screenshot center pixel.
+  - A browser automation session name is no longer confused with a Dev Bridge Foundry session.
+- Better Combat Damage, Monster Blocks, Morby Active Effects and Dev Bridge are now available as submodules of the base repository so a clone with submodules can fetch all personal modules.
 
 ## [2.4.40] - 2026-12-16
 
 ### Fixed
-- Group check now reopens the GM tally window after a reload when a check is still active
-  - Tally UI hooks are registered during system initialization instead of waiting for the window to be created by the canvas button
-- Group check socket messages reject stale and malformed data
-  - `end` events must match the active check ID, so a late event from a previous check cannot clear a newer one
-  - `start` events with an unknown skill are ignored, and saved checks with malformed results or unknown skills are discarded
-  - Results with non-finite totals (`NaN`/`Infinity`) are ignored
-- `npm run build:clean` now reuses an existing document `_id` and generates a new 16-character ID for entries without one, instead of writing a document object or `null` into `_id`; pack source writes are now awaited
-- The SRD rules compendium safely handles missing disclaimer/spell/magic-item pages and locates chapters by their flags instead of assuming fixed array positions
-- Token HP bars no longer draw zero or negative-width temporary HP and Armor Mastery overlays when those pools are very small relative to maximum HP
-- Ruler movement now rounds negative elevation changes away from zero on grids whose cell size is not a multiple of 5 ft
+- A GM who reloads while a group check is active sees the tally window reopen and can continue the check.
+- Group checks ignore stale or malformed messages. A late end message from a previous check cannot close a newer check, unknown skills and malformed saved checks are discarded, and invalid participant totals are ignored.
+- Compendium entries keep stable identities after cleanup, so existing compendium links and references continue to work.
+- The SRD rules compendium now tolerates missing disclaimer, spell or magic-item pages and finds chapters reliably.
+- Token HP bars no longer draw tiny or invalid temporary HP and Armor Mastery overlays when those pools are very small relative to the token's maximum HP.
+- Lowering ruler elevation on grids whose cells are not 5-foot increments now changes the elevation by the expected distance.
 
 ### Changed
-- Updated development dependencies and tooling
-  - ESLint 10 with flat config and `@stylistic` formatting rules, plus Prettier lint/format checks for Better Combat Damage
-  - Rollup 4, Vitest 5, Gulp 5, `@foundryvtt/foundryvtt-cli` 3 (verified with NeDB/v10 packs), and current `yargs`/`less`/`@babel` versions
-  - CI workflows now use Node 22/24 and current GitHub Actions majors
-- Added a `make build-db` target to rebuild the compendium database packs
-- Cleared the remaining lint warnings in the root system and personal modules
+- Internal build, test and release tooling was updated; there are no player-facing changes in this release.
 
 ## [2.4.39] - 2026-12-14
 
 ### Added
-- Effects can now define a **Duration (Rests)** in their Duration tab (`flags.dnd5e.durationRests`)
-  - Every short or long rest consumes one rest; long rests behave exactly like short rests
-  - An effect that reaches 0 during a rest stays active until the next rest; when a rest begins with the counter at 0 the effect is disabled and the field is emptied
-  - The rest summary chat message lists the effects disabled by that rest
-  - An **Effect Applied** selector adds "At Dawn" / "At Dusk" anchoring: "At Dawn" disables the effect at the rest that takes the counter to 0, while "At Dusk" keeps it active for a grace day and disables it at the next rest
+- Effects can now define a **Duration (Rests)** in their Duration tab.
+  - Every short or long rest consumes one rest; long rests behave the same as short rests for this purpose.
+  - An effect that reaches 0 during a rest stays active until the next rest. When a rest begins while the counter is already 0, the effect is disabled and its rest-duration field is cleared.
+  - The rest summary chat message lists effects that were disabled by that rest.
+  - An **Effect Applied** timing selector offers **At Dawn** and **At Dusk**. At Dawn disables the effect on the rest that takes the counter to 0; At Dusk keeps it active for one grace rest and disables it on the following rest.
 
 ### Fixed
-- Restored the deprecated `CONFIG.DND5E.damageResistanceTypes` alias (including the `physical` pseudo-type), which was removed from this fork
-  - Modules built against dnd5e 2.4 (for example DAE 10.x) read this alias when building their effect editors; without it, opening an effect throws `can't convert undefined to object`
-  - The system's own trait UI continues to use `damageTypes` plus the `bypasses` set
-- The token HUD hit-point total now includes **Fortitude Points** alongside HP, temporary HP, and Armor Mastery
-  - The same combined total is used when an absolute value is typed into the HUD, so entering the displayed number is a no-op and lower numbers damage the combined pool correctly
-  - Characters without a Fortitude Point pool are unchanged
+- Opening an active effect editor with modules such as Dynamic Active Effects installed no longer fails; compatibility with dnd5e effect editors has been restored.
+- The token HUD hit-point total now includes Fortitude Points alongside HP, temporary HP and Armor Mastery.
+  - Typing the displayed combined total back into the HUD leaves the pool unchanged, and entering a lower number deducts from the combined pool correctly.
+  - Characters without a Fortitude Point pool are unchanged.
 
 ### Changed
-- The effect duration (rests) controls are injected into the active effect configuration sheet through the `renderActiveEffectConfig` hook instead of replacing the default sheet
-  - Module-provided effect sheets (for example Dynamic Active Effects) keep their own editor and now also show the rest-duration fields
-  - When DAE's editor is active the rest fieldset is placed before its "Special Duration" block; other sheets receive it at the end of the Duration tab
-  - The fieldset is only added once per render and is skipped when the sheet has no Duration tab
-- `make install` now deploys the `tests/` directory so the `TestRunner` account can run the runtime suite
-  - Deployments without tests (release packages, minimal installs) log a warning and skip the suite instead of failing the dynamic module import with a MIME error
-- TestRunner failures now open a copyable report window with the installed system/module versions, the failing path, expected/actual values, and error stacks
-- The runtime suite now covers system features (group check, token bars, rest-duration field injection, ability templates, dice helpers, consumables, token z-order) and the personal modules
+- Rest-duration controls now appear in module-provided effect sheets as well as the standard effect sheet.
+  - Dynamic Active Effects keeps its own editor and also shows the rest-duration fields.
+  - The rest-duration fields appear once per sheet and are skipped when the sheet has no Duration tab.
 
 ## [2.4.31] - 2026-08-11
 
 ### Added
-- New "Expertise Feat" character flag (Feature Flags sheet) that rerolls ones once (`r1=1`) on any ability check the actor has any level of proficiency in
-  - Applies to skill checks, tool checks, raw ability tests, and initiative
-  - Half-proficiency from Jack of All Trades or Remarkable Athlete counts as proficiency, so unskilled checks also reroll ones when those flags are active
-  - Saving throws, death saves, and attacks are unaffected
+- New **Expertise Feat** character flag in the Feature Flags sheet. Characters with any proficiency level reroll natural 1s once on eligible ability checks.
+  - Applies to skill checks, tool checks, raw ability tests and initiative.
+  - Half-proficiency from Jack of All Trades or Remarkable Athlete counts as proficiency, so those checks also reroll 1s while the flag is active.
+  - Saving throws, death saves and attacks are unaffected.
 
 ## [2.4.30] - 2026-08-10
 
 ### Fixed
-- Text selection in the chat log and UI no longer breaks after pasting into the chat input
-  - Firefox produces an empty selection range when double-clicking text whose ancestor chain contains a `user-select: none` element after interacting with a `<textarea>` — Foundry then mistook the empty selection for a token copy
-  - Fixed by overriding core's universal `user-select: none` with `html, body, body * { user-select: text }` in `less/dnd5e.less`, keeping the entire document selectable
-- Chat log, app window, and journal content are now fully text-selectable (previously blocked by core's global `user-select: none`)
+- Selecting text in chat logs, windows and journal content works reliably again after using the chat input.
+  - Text selection no longer becomes stuck or unexpectedly selects tokens after interacting with the chat box.
+  - The entire chat log, application windows and journal content remain selectable.
 
 ## [2.4.29] - 2026-08-08
 
 ### Added
-- Path of Lament subclass and its class features to the Sieg5e compendia (`sieg5e-subclasses`, `sieg5e-classfeatures`)
+- Added the Path of Lament subclass and its class features to the Sieg5e compendium content.
 
 ## [2.4.28] - 2026-08-05
 
 ### Changed
-- Token effect icons and overlays now respect the same z-ordering as the token texture: the effects container was moved from the Token (`InterfaceCanvasGroup`) to the `TokenMesh` (`PrimaryCanvasGroup`), so effects from "behind" tokens no longer render on top of "front" tokens
-- Effect icon scale/position is counteracted against the token mesh scale so icons render at their intended size and alignment
-- Updated compendium pack data (packs, classfeatures database)
+- Effect icons and overlays on overlapping tokens now layer with their tokens. Effects belonging to tokens behind others no longer appear on top of tokens in front.
+- Effect icons keep their intended size and alignment when token artwork is scaled.
+- Updated compendium content and class feature data.
 
 ## [2.4.27] - 2026-06-26
 
 ### Added
-- Group check actor removal: GM can now remove individual actors from the active group check tally
-- Dedicated `less/group-check.less` stylesheet for group check UI (compiled into `dnd5e.css`)
-- Localization string for the new "Remove" action on group check entries
+- GMs can now remove individual actors from an active group check tally.
+- Added dedicated styling for the group check window and result card.
+- Added localized text for the new **Remove** action on group check entries.
 
 ### Changed
-- Group check result card and application template styling improvements
-- Simplified `test_todo_28` and `test_todo_29` by replacing duplicated local `clamped()` functions with Foundry's built-in `Math.clamped()`
-
-### Fixed
-- Resolved Rollup circular dependency warnings across 6 import chains
-  - Group-check: replaced direct `GroupCheckApplication` import from `canvas/group-check.mjs` with Hook-based communication, breaking the `canvas ↔ applications` cycle
-  - Tests: extracted shared utilities (`assert`, `assertApprox`, `collectFailures`, `formatFailures`) into `tests/shared.mjs` to eliminate test → test circular imports
-- Fixed `inlineDynamicImports` Rollup deprecation warning by using `output.inlineDynamicImports`
-- Fixed `clamped is not defined` runtime error in `test_todo_28` — the local `function clamped` was block-scoped inside a `for` loop and inaccessible outside it
+- Improved the layout and styling of the group check tally and chat result card.
 
 ## [2.4.26] - 2026-06-22
 
 ### Added
-- Actor-wide critical threshold and critical damage bonus configuration per attack type (melee weapon, ranged weapon, melee spell, ranged spell) via the flags/bonuses sheet
-  - Item critical threshold now subtracts actor-level bonus (floor 1)
-  - Item critical damage combines actor-level + item-level bonuses
-- Feature type label column (Background, Class, Monster, Race) on character sheet active/passive feature lists
+- Actors can now configure an actor-wide critical threshold and critical damage bonus for each attack type (melee weapon, ranged weapon, melee spell and ranged spell) in the flags and bonuses sheet.
+  - Item critical thresholds work with actor-level bonuses, with a minimum threshold of 1.
+  - Item critical damage combines actor-level and item-level bonuses.
+- Character sheet active and passive feature lists now show a type column for Background, Class, Monster and Race features.
 
 ### Changed
-- Simplified feature type localizations (removed "Feature" suffix: "Class Feature" → "Class")
-- Rewrote bug-fix test suite: simplified source-inspection tests, removed redundant cases
-
-### Fixed
-- Resolved 50 lint warnings across `module/documents/actor/actor.mjs`, `tests/bug-fixes.mjs`, and `tests/ruler/tests.mjs`
-  - Fixed JSDoc `@param` name mismatches (underscore-prefixed params)
-  - Added missing `@returns` declarations on test functions
-  - Fixed `catch` keyword spacing to match project style
-  - Fixed line length, unnecessary escapes, self-compare, and comment capitalization issues
+- Feature type labels are shorter: "Class Feature" now displays as "Class", matching the other short labels.
 
 ## [2.4.25] - 2026-06-10
 
 ### Fixed
-- Clamp CR exponent lookup to max index 30 so NPCs with CR higher than 30 don't crash due to the lack of XP value.
+- NPCs with challenge ratings above 30 no longer cause errors when experience values are calculated.
 
 ## [2.4.24] - 2026-06-09
 
 ### Fixed
-- Remove default 1-round duration on newly created temporary effects
-- Ensure masterworked icon appears on NPC sheets for items that have it
+- Newly created temporary effects no longer start with an unwanted 1-round duration.
+- The masterworked icon now appears on NPC sheets for items that have the masterworked property.
 
 ## [2.4.23] - 2026-06-08
 
 ### Added
-- Custom ability check formulas
+- Added custom ability check formula support.
 
 ## [2.4.22] - 2026-06-08
 
 ### Changed
-- Compendium pack updates
+- Updated compendium pack content.
 
 ## [2.4.21] - 2026-06-07
 
 ### Fixed
-- Fix ID collision on class features
-- Error message for formula simplification
-- Tag fixes
+- Fixed class features overlapping or replacing one another in compendium content.
+- Improved the error message shown when a formula cannot be simplified.
+- Corrected compendium tags.
 
 ## [2.4.20] - 2026-06-03
 
 ### Fixed
-- Token HP delta display not working
-- Various general bug fixes
+- Token hit-point change text now displays correctly.
+- Various general bug fixes.
 
 ## [2.4.19] - 2026-06-01
 
 ### Added
-- Group Check system — real-time group skill check mechanism (GM initiates, players roll, averaged result posted to chat)
-- Group Check canvas button
+- Added the Group Check system: a GM starts a skill check, players roll normally, and the averaged result is posted to chat when the GM ends the check.
+- Added a Group Check button to the canvas controls.
 
 ### Changed
-- Tests and pack updates after moving `getGridDistance`
+- Updated compendium content and grid-distance behavior.
 
 ## [2.4.18] - 2026-05-26
 
 ### Fixed
-- Elevation going crazy on ruler movement
-- Relative container order on token movement
-- Hex grid distance measurement
-- 5-10-5 diagonal calculation (truncate and pad elevation array, fallback distance units)
-- Prevent double-sorting of tokens
+- Ruler elevation no longer jumps unexpectedly while moving.
+- Token ordering remains consistent after movement.
+- Corrected distance measurement on hex grids.
+- Corrected 5-10-5 diagonal measurement and elevation handling, including distances when scene units change.
+- Token sorting is no longer applied twice.
 
 ### Changed
-- Use string references for `fortitudePointsThreshold` setting
-- Cleanup files after pack regeneration
-- Remove inline styling from sheets
-- Warn if actor doesn't have HP set
+- Cleaned up Fortitude Point threshold handling and sheet styling.
+- A warning now appears when an actor has no hit points configured.
 
 ## [2.4.17] - 2026-05-24
 
 ### Added
-- Recharge abilities on a short rest as well (previously only long rest)
+- Recharge abilities now also recharge on short rests, not only long rests.
 
 ### Changed
-- Compendium pack updates
-- Documentation and formatting cleanup
+- Updated compendium content, documentation and formatting.
 
 ## [2.4.16] - 2026-05-17
 
 ### Added
-- Armor Mastery HP (AHP) display in token bar
-- Armor mastery fields to default NPC sheet
-- Ruler tests (run for TestRunner role only)
+- Armor Mastery hit points now appear in the token bar.
+- Default NPC sheets now include Armor Mastery fields.
 
 ### Changed
-- Token layering function improvements
-- Tests overhaul and updates
-- Linting pass
+- Improved token layering.
 
 ## [2.4.15] - 2026-05-11
 
 ### Fixed
-- Guard against repatching ruler methods
-- Reference fixes
+- Ruler elevation no longer resets or breaks when the ruler is activated again.
 
 ## [2.4.14] - 2026-05-09
 
 ### Fixed
-- Force 5-5-5 measuring distance for hex grids
+- Hex grids now use 5-5-5 movement distance.
 
 ## [2.4.13] - 2026-05-09
 
-### Added
-- Authentication to curl requests for pack regeneration
-
 ### Fixed
-- Grid distance units being assumed as feet instead of using scene setting
+- Grid distance measurements now use the scene's configured units instead of assuming feet.
 
 ## [2.4.12] - 2026-05-04
 
 ### Added
-- Ruler elevation support (3D distance measurement)
-  - Mouse wheel scroll to adjust per-segment elevation
-  - Arrow key bindings (↑/↓, Numpad8/2) for elevation adjustment
-  - Elevation-aware segment labels: "25ft › 75ft | ↑20ft"
-  - 3D distance computation using scene diagonal rule
-  - Token elevation update after movement (rounded to nearest 5ft)
-  - Remote sync of elevation state between clients
-  - Custom `_getSegmentLabel` replacement
-  - `clear()` resets segment elevations
-  - `_removeWaypoint()` pops corresponding elevation slot
+- Added 3D ruler measurement and elevation support.
+  - Scroll the mouse wheel to adjust elevation for the current segment.
+  - Use the arrow keys or keypad 8/2 to adjust elevation.
+  - Segment labels show cumulative distance and elevation, for example "25ft › 75ft | ↑20ft".
+  - Distances use the scene's diagonal movement rule.
+  - Tokens move to the measured elevation after confirming movement, rounded to the nearest 5 feet.
+  - Adjusted elevation is shared with other connected clients.
+  - Cancelling the ruler resets elevation values.
 
 ### Fixed
-- Elevation values being set to 0 incorrectly
+- Fixed elevation values being incorrectly reset to 0.
 
 ## [2.4.11] - 2026-05-02
 
 ### Added
-- Token sorting by multi-criteria z-order (elevation → size → player/NPC → recently moved)
-  - `PrimaryCanvasGroup._sortObjects` override
-  - `Container.sortChildren` override on `tokens.objects`
-  - `Token5e.lastMoved` static Map for tracking move timestamps
+- Added multi-criteria token sorting: elevation first, then smaller tokens above larger tokens, then player characters above NPCs, then the most recently moved token on top.
 
 ### Changed
-- AGENTS.md and documentation updates
-- Script updates for pack generation
+- Updated documentation and the compendium generation workflow.
 
 ## [2.4.10] - 2026-04-26
 
 ### Changed
-- Compendium updates for Sieg5e content
-- Feature changes and additions
-- Base files and scripts updated
+- Updated Sieg5e compendium content and features.
 
 ## [2.4.9] - 2026-04-25
 
 ### Added
-- Sieg5e features and data — Ishiir/Arkaeos compendium content
-- New Sieg5e classes, subclasses, class features, optional features, and races
+- Added Ishiir and Arkaeos compendium content: new classes, subclasses, class features, optional features and races.
 
 ### Changed
-- Feature updates for Sieg5e content
-- Masterworked icon visibility improvements
+- Updated Sieg5e content and improved masterworked icon visibility.
 
 ## [2.4.8] - 2026-04-22
 
 ### Changed
-- Wildshape behavior and option label adjustments
+- Adjusted Wild Shape behavior and option labels.
 
 ## [2.4.7] - 2026-04-21
 
 ### Changed
-- Polymorphing behavior adjustments
+- Adjusted polymorph behavior.
 
 ## [2.4.6] - 2026-04-19
 
 ### Added
-- Armor mastery recovery message on rests
+- Added an Armor Mastery recovery message on rests.
 
 ### Fixed
-- Download link in system.json
+- Fixed the system download link.
 
 ## [2.4.5] - 2026-04-12
 
 ### Added
-- Icon to set masterworked on the character sheet
+- Added an icon on the character sheet to mark items as masterworked.
 
 ## [2.4.4] - 2026-04-12
 
 ### Added
-- **Fortitude Points system** — High-CR NPCs can spend legendary resistances as damage buffer below configurable HP threshold (default 50%)
-  - Multi-layer damage absorption: Armor Mastery HP → Temp HP → HP (down to threshold) → Fortitude Points → remaining HP
-  - Configurable threshold via system setting (0-100%)
-- **Armor Mastery HP** — Separate NPC hit point pool (`attributes.hp.armor/armormax`)
-  - Absorbs damage before regular HP
-  - Integrated into `Actor5e.applyDamage()` layer 1
-- **Colossal size** support
-- **Blade mastery** and **triple advantage** options
-- **Masterworked** property for items
-- Missing weapons added
-- Tests for damage application and armor mastery
+- **Fortitude Points** for high-challenge-rating NPCs: legendary resistances can absorb damage once HP falls below a configurable threshold (default 50%).
+  - Damage is absorbed in order: Armor Mastery hit points, temporary hit points, regular hit points down to the threshold, Fortitude Points, then remaining hit points.
+  - The threshold can be configured from 0% to 100%.
+- **Armor Mastery hit points**: a separate hit point pool for NPCs that absorbs damage before regular hit points.
+- Added Colossal size support.
+- Added Blade Mastery and Triple Advantage roll options.
+- Added the Masterworked property for items.
+- Added missing weapons.
 
 ### Changed
-- Refactored `applyDamage()` to be more extensible with modular damage layers
-- Damage scrolling text maxes at target HP
-- Delta parts set in common object instead of individual params
-
-### Fixed
-- Build process
+- Damage is now applied consistently across Armor Mastery, temporary hit points, regular hit points and Fortitude Points.
+- Scrolling damage text is capped at the target's hit point maximum.
 
 ## [2.4.3-1] - 2026-03-29
 
 ### Fixed
-- Character creature type fallback: grab from race if exists, default to Humanoid
+- Characters without an explicit creature type now derive it from their race and default to Humanoid.
 
 ## [2.4.3] - 2026-03-29
 
 ### Fixed
-- Missing character details display
+- Restored missing character detail display.
 
 ## [2.4.2] - 2026-03-28
 
 ### Added
-- System rename to **Sieg5e**
-- Conditions and languages configuration
-- Missing tools added to config
-- Save bonus selection ability
-- Mixed rest option for resource recovery
-- Make target for dev deployment
-- AGENTS.md documentation
+- Renamed the system to **Sieg5e**.
+- Added conditions and languages configuration.
+- Added missing tool entries.
+- Added the ability to select a save bonus.
+- Added the mixed rest option for resource recovery.
 
 ### Changed
-- Sheet width adjustments to ensure content fits
+- Adjusted sheet widths so content fits correctly.
 
 ## Pre-release (Initial Sieg5e fork) - 2026-03-27
 
-Forked from the official Foundry VTT D&D5e system (upstream commit `69080227`).
+Forked from the official Foundry VTT D&D5e system.
 
-Initial changes from upstream:
-- Added AGENTS.md guide with project structure and documentation
-- Added mixed rest option for resource recovery
-- Added conditions and languages configuration
-- Added missing tools
-- Added ability to select a save bonus
-- Renamed system to Sieg5e
+Initial player- and GM-facing changes from upstream:
+- Added the mixed rest option for resource recovery.
+- Added conditions and languages configuration.
+- Added missing tools.
+- Added the ability to select a save bonus.
+- Renamed the system to Sieg5e.
 
 ---
 
-The Sieg5e fork builds upon the Foundry VTT D&D5e system by [Foundry VTT](https://foundryvtt.com) (used under license). See `system.json` for full version compatibility details.
+The Sieg5e fork builds upon the Foundry VTT D&D5e system by [Foundry VTT](https://foundryvtt.com) (used under license).

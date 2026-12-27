@@ -209,8 +209,10 @@ export default class GroupActorSheet extends ActorSheetMixin(ActorSheet) {
 
   /** @inheritDoc */
   async _render(force, options={}) {
+    this._memberApps ??= new Set();
     for ( const member of this.object.system.members) {
       member.apps[this.id] = this;
+      this._memberApps.add(member);
     }
     return super._render(force, options);
   }
@@ -219,9 +221,10 @@ export default class GroupActorSheet extends ActorSheetMixin(ActorSheet) {
 
   /** @inheritDoc */
   async close(options={}) {
-    for ( const member of this.object.system.members ) {
+    for ( const member of this._memberApps ?? [] ) {
       delete member.apps[this.id];
     }
+    this._memberApps?.clear();
     return super.close(options);
   }
 
@@ -404,7 +407,7 @@ export default class GroupActorSheet extends ActorSheetMixin(ActorSheet) {
     }
 
     // Stack identical consumables
-    const stacked = this._onDropStackConsumables(itemData);
+    const stacked = await this._onDropStackConsumables(itemData);
     if ( stacked ) return false;
 
     return itemData;

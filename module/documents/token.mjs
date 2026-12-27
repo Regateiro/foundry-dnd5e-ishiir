@@ -11,9 +11,11 @@ export default class TokenDocument5e extends TokenDocument {
     const data = super.getBarAttribute(...args);
     if ( data && (data.attribute === "attributes.hp") ) {
       const hp = this.actor.system.attributes.hp || {};
+      const fp = this.actor.system.resources?.legres;
       // The HUD shows one number for the whole pool: HP + temporary HP + Armor Mastery + Fortitude Points.
       data.value = getHPPoolValue(this.actor.system);
-      data.max = Math.max(0, data.max + (hp.tempmax || 0));
+      data.max = Math.max(0, (Number(data.max) || 0) + (Number(hp.tempmax) || 0)
+        + (Number(hp.armormax) || 0) + (Number(fp?.max) || 0));
     }
     return data;
   }

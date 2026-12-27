@@ -1,9 +1,30 @@
 # Tests — Sieg5e Runtime Test Suite
 
 This document maps every logic case covered by each runtime test, organized by module.
-Tests run inside Foundry VTT (not via npm). Main entry: `tests/tests.mjs`. The `TestRunner` user
-always runs the bundled suite automatically when the world finishes loading — there is no opt-in
-setting. Per-suite failures are printed to the browser console and summarized in a notification.
+Tests run inside Foundry VTT against a live client through the **DevBridge** personal module and
+its CLI. Main test entry: `tests/tests.mjs`.
+
+From the repository root, with a GM/client connected to the running dev server:
+
+```bash
+make test                       # all runtime suites + visual/socket smoke checks
+make test SUITES="actor ruler"  # selected runtime suites only
+npm test                        # direct runtime-suite invocation
+npm test -- actor ruler         # selected runtime suites without Make
+```
+
+`make test` runs the DevBridge runtime suite followed by the browser-driven `visual` and
+`sockets` smoke checks. Browser checks require `agent-browser` and working Foundry credentials
+from `PrivateRules.mak` (or the default empty-password development accounts). Use
+`make test-manual ARGS="--mode …"` to run an individual smoke mode.
+
+`make test` reads the exported `FOUNDRY_GM_USER`, `FOUNDRY_GM_PASSWORD`, `FOUNDRY_PLAYER_USER`,
+and `FOUNDRY_PLAYER_PASSWORD` variables from the ignored `PrivateRules.mak` file. GM credentials
+authenticate DevBridge and the visual browser check; the socket check logs in with both GM and
+player credentials. Direct CLI invocations use `FOUNDRY_GM_PASSWORD`/`FOUNDRY_PASSWORD` (or
+`--password`), or reuse an existing browser session with `--session <cookie-value>`. The CLI prints
+failing assertions with expected/actual values and exits non-zero on failure; `--verbose` prints
+full results and test environment details.
 
 ---
 

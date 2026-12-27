@@ -215,7 +215,7 @@ function groupedSelectOptions(choices, options) {
   // Create a group
   const group = category => {
     let label = category[labelAttr];
-    if ( localize ) game.i18n.localize(label);
+    if ( localize ) label = game.i18n.localize(label);
     html += `<optgroup label="${label}">`;
     children(category[childrenAttr]);
     html += "</optgroup>";

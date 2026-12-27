@@ -119,3 +119,12 @@ These tests exercise the full behaviour of `Actor.applyDamage` for both characte
 | 25 | Two tracked effects, one rest | Both tick in the same rest (2 → 1 and 1 → 0). |
 | 26 | Invalid timing on an effect | Behaves like "At Dusk": 1 → 0 and stays active. |
 
+---
+
+## Regression Guards
+
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `getHPColorZeroMax` | `Actor5e.getHPColor` with a zero or negative max HP | Returns red without dividing by zero; normal percentage calculation remains intact |
+| `hitDieRecoveryZeroMax` | Hit-die recovery percentage with zero max HP | Guarded to return 0 instead of dividing by zero |
+

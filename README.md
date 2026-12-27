@@ -19,11 +19,11 @@ This is a fork of the official [`foundryvtt/dnd5e`](https://github.com/foundryvt
 
 | Pack | Description |
 |------|-------------|
-| **Custom Classes (Ishiir)** | Additional classes including Artificer with custom progression and infusions |
-| **Custom Subclasses (Ishiir)** | House-specific subclass options |
-| **Custom Class Features (Ishiir)** | Additional class features tied to custom classes |
-| **Optional Features (Ishiir)** | Additional feats and options (infusions, fighting styles, etc.) |
-| **Custom Races (Ishiir)** | Additional race options |
+| **Custom Classes** | Additional classes, including Artificer with custom progression and infusions |
+| **Custom Subclasses** | House-specific subclass options |
+| **Custom Class Features** | Additional class features tied to custom classes |
+| **Optional Features** | Additional feats and options (infusions, fighting styles, etc.) |
+| **Custom Races** | Additional race options for the Ishiir and Arkaeos settings |
 
 ### Custom Code Features
 
@@ -42,16 +42,25 @@ This is a fork of the official [`foundryvtt/dnd5e`](https://github.com/foundryvt
 - Player tokens render on top of NPC tokens
 - More recently moved tokens render on top
 
-#### Armor Mastery
+#### Armor Mastery & Fortitude Points
 - Characters and NPCs gain a separate Armor HP pool (`system.attributes.hp.armor`) that absorbs damage before regular HP
-- An armor mastery flag can be set to allow recovery of Armor HP during rests
-- Rest dialog options to toggle Armor HP recovery
-- Token HP bar includes Armor HP in the total value and renders a grey armor bar overlay
+- An armor mastery flag can be set to allow recovery of Armor HP during rests, with rest dialog toggles (`recoverArmorMastery` is also available programmatically, default off)
+- High-CR NPCs can spend legendary resistances as Fortitude Points once HP falls below a configurable percentage threshold (default 50%)
+- Token HP bars show the combined HP + temporary HP + Armor Mastery + Fortitude Points total and maxima, and render an armor overlay
 
 #### Group Check
 - GM-initiated group skill checks with automatic roll capture
-- Live tally window with inline result editing
+- Live tally window with inline result editing and retry-safe open/close/refresh handling
 - Averaged result posted to chat on completion
+
+#### Effect Durations in Rests
+- Effects can carry a custom duration measured in rests (`flags.dnd5e.durationRests`)
+- Choose **At Dawn** to disable the effect on the rest that brings the counter to 0, or **At Dusk** to let it survive that rest and expire on the following one
+- Expired effects are reported in the rest summary chat message
+
+#### Damage & Update Integration
+- HP-changing actor updates include signed `deltas` metadata for temporary HP, rests, critical death-save revival and advancement completion, allowing modules such as Better Combat Damage to show consistent feedback on every client
+- Skill formulas preserve custom d20 modifiers and combine formula advantage/disadvantage with roll options without duplicate modifiers
 
 #### Masterworked Items
 - Added `masterworked` property to physical items
@@ -82,6 +91,59 @@ https://raw.githubusercontent.com/Regateiro/foundry-dnd5e-ishiir/2.4.x/system.js
 For manual installation, clone or extract the repository into the `Data/systems/dnd5e` folder.
 You may do this by cloning the repository or downloading a zip archive from the
 [Releases Page](https://github.com/Regateiro/foundry-dnd5e-ishiir/releases).
+
+## Development
+
+This repository contains the Sieg5e system plus personal modules registered as
+Git submodules under `personal_modules/`. Clone with submodules (or initialize
+them in an existing checkout):
+
+```bash
+git clone --recurse-submodules <repository-url>
+# Existing checkout:
+git submodule update --init --recursive
+```
+
+Install the development dependencies, build, lint, and run the runtime tests:
+
+```bash
+npm install
+make build             # code + CSS + compendium packs (or npm run build)
+make lint              # JavaScript + Python lint
+make format            # auto-fix formatting
+make check             # lint + build
+make test              # runtime suites + visual/socket smoke checks (uses PrivateRules.mak)
+make test SUITES="actor ruler"  # selected runtime suites only
+# or: npm test         # runtime suites only
+```
+
+Run `make help` for the full list of development targets, including `clean`,
+`test-manual`, `watch`, `install`, and `release`. Local-only settings such as
+`AUTH_TOKEN`, `FOUNDRY_GM_USER`, `FOUNDRY_GM_PASSWORD`, `FOUNDRY_PLAYER_USER`,
+and `FOUNDRY_PLAYER_PASSWORD` can be placed in the ignored `PrivateRules.mak`
+file; that file exports them to the Make environment for test/smoke recipes.
+
+Runtime tests require a live Foundry VTT client connected to the development
+world with the **Dev Bridge** module enabled. Make targets authenticate DevBridge
+and the visual check with the GM credentials from `PrivateRules.mak`, and use
+both GM and player credentials for the two-client socket check. Direct CLI
+invocations can use `FOUNDRY_PASSWORD`/`--password` or an existing session
+cookie; see [`personal_modules/DevBridge/README.md`](personal_modules/DevBridge/README.md)
+and [`TESTS.md`](TESTS.md). Selected suites can be run with
+`make test SUITES="actor ruler"` or `npm test -- actor ruler`.
+
+Deploy the built system and personal modules to the local Foundry data directory
+with `make install`. Browser-driven checks are available through
+`npm run test:manual -- --mode visual|sockets|harness|suite`; `suite`/`harness`
+delegate to DevBridge, while `visual`/`sockets` use `agent-browser` and need the
+corresponding browser sessions. The visual mode also requires Python 3 with Pillow
+for screenshot pixel validation. `make test-manual` supplies the GM and player
+credentials from `PrivateRules.mak` to the browser logins.
+
+Pack generation (`make regenerate-packs-ishiir`) requires `AUTH_TOKEN` and Python
+3. Generated files are tracked per source so pruning one source does not remove
+entries from another. See [`AGENTS.md`](AGENTS.md) for detailed architecture,
+testing, and deployment guidance.
 
 ## FAQ
 

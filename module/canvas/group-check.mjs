@@ -7,6 +7,12 @@ export class GroupCheckManager {
    */
   static #persistTimer = null;
 
+  /**
+   * Guard against re-entrant end/cancel calls while an async close is in progress.
+   * @type {boolean}
+   */
+  static #ending = false;
+
   /* -------------------------------------------------- */
 
   /**
@@ -61,6 +67,7 @@ export class GroupCheckManager {
 
   static async start(skillId) {
     if ( !game.user.isGM ) return;
+    if ( GroupCheckManager.#ending ) return;
     if ( GroupCheckManager.activeCheck ) {
       ui.notifications.warn("A group check is already in progress.");
       return;
@@ -98,6 +105,7 @@ export class GroupCheckManager {
     if ( !result || result.total === newTotal ) return;
     result.total = newTotal;
     GroupCheckManager.#schedulePersist();
+    Hooks.callAll("dnd5e.groupCheckRefresh");
   }
 
   /* -------------------------------------------------- */
@@ -114,9 +122,10 @@ export class GroupCheckManager {
   /* -------------------------------------------------- */
 
   static async end() {
-    if ( !GroupCheckManager.activeCheck ) return;
+    if ( !GroupCheckManager.activeCheck || GroupCheckManager.#ending ) return;
     if ( !game.user.isGM ) return;
-    const entries = Object.values(GroupCheckManager.activeCheck.results);
+    const activeCheck = GroupCheckManager.activeCheck;
+    const entries = Object.values(activeCheck.results);
     const count = entries.length;
     if ( count === 0 ) {
       ui.notifications.warn(game.i18n.localize("DND5E.GroupCheckNoParticipants"));
@@ -124,43 +133,61 @@ export class GroupCheckManager {
     }
     const sum = entries.reduce((acc, r) => acc + r.total, 0);
     const average = Math.floor(sum / count);
-    const skillLabel = GroupCheckManager.getSkillLabel();
-    const content = await renderTemplate("systems/dnd5e/templates/group-check/result-card.hbs", {
-      skillLabel,
-      entries: entries.map(e => ({ name: e.name, total: e.total })),
-      average, sum, count
-    });
-    await ChatMessage.create({
-      content,
-      flavor: skillLabel,
-      speaker: ChatMessage.getSpeaker({ alias: game.i18n.localize("DND5E.GroupCheck") })
-    });
-    game.socket.emit("system.dnd5e", { operation: "end", checkId: GroupCheckManager.activeCheck.id });
-
-    // Drop any debounced write before clearing, so a queued timer cannot resurrect the setting
-    // after it has been nulled out.
-    GroupCheckManager.#discardPendingPersist();
-    await game.settings.set("dnd5e", "activeGroupCheck", null);
-    Hooks.callAll("dnd5e.groupCheckClose");
-    Hooks.callAll("dnd5e.groupCheckEnd", GroupCheckManager.activeCheck);
+    const skillLabel = game.i18n.localize(CONFIG.DND5E.skills[activeCheck.skill]?.label ?? "");
+    GroupCheckManager.#ending = true;
     GroupCheckManager.activeCheck = null;
+    try {
+      const content = await renderTemplate("systems/dnd5e/templates/group-check/result-card.hbs", {
+        skillLabel,
+        entries: entries.map(e => ({ name: e.name, total: e.total })),
+        average, sum, count
+      });
+      await ChatMessage.create({
+        content,
+        flavor: skillLabel,
+        speaker: ChatMessage.getSpeaker({ alias: game.i18n.localize("DND5E.GroupCheck") })
+      });
+      game.socket.emit("system.dnd5e", { operation: "end", checkId: activeCheck.id });
+
+      // Drop any debounced write before clearing, so a queued timer cannot resurrect the setting
+      // after it has been nulled out.
+      GroupCheckManager.#discardPendingPersist();
+      await game.settings.set("dnd5e", "activeGroupCheck", null);
+      Hooks.callAll("dnd5e.groupCheckClose");
+      Hooks.callAll("dnd5e.groupCheckEnd", activeCheck);
+    } catch(err) {
+      GroupCheckManager.activeCheck = activeCheck;
+      throw err;
+    }
+    finally {
+      GroupCheckManager.#ending = false;
+    }
   }
 
   /* -------------------------------------------------- */
 
   static async cancel() {
-    if ( !GroupCheckManager.activeCheck ) return;
+    if ( !GroupCheckManager.activeCheck || GroupCheckManager.#ending ) return;
     if ( !game.user.isGM ) return;
-    const checkId = GroupCheckManager.activeCheck.id;
-    game.socket.emit("system.dnd5e", { operation: "end", checkId });
-
-    // Drop any debounced write before clearing, so a queued timer cannot resurrect the setting
-    // after it has been nulled out.
-    GroupCheckManager.#discardPendingPersist();
-    await game.settings.set("dnd5e", "activeGroupCheck", null);
-    Hooks.callAll("dnd5e.groupCheckClose");
-    Hooks.callAll("dnd5e.groupCheckEnd", GroupCheckManager.activeCheck);
+    const activeCheck = GroupCheckManager.activeCheck;
+    GroupCheckManager.#ending = true;
     GroupCheckManager.activeCheck = null;
+    try {
+      game.socket.emit("system.dnd5e", { operation: "end", checkId: activeCheck.id });
+
+      // Drop any debounced write before clearing, so a queued timer cannot resurrect the setting
+      // after it has been nulled out.
+      GroupCheckManager.#discardPendingPersist();
+      await game.settings.set("dnd5e", "activeGroupCheck", null);
+      Hooks.callAll("dnd5e.groupCheckClose");
+      Hooks.callAll("dnd5e.groupCheckEnd", activeCheck);
+    } catch(err) {
+      GroupCheckManager.activeCheck = activeCheck;
+      throw err;
+    }
+    finally {
+      GroupCheckManager.#ending = false;
+    }
   }
 
   /* -------------------------------------------------- */

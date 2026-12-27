@@ -6,6 +6,20 @@ export default class GroupCheckApplication extends Application {
   static #hooksRegistered = false;
 
   /**
+   * Shared promise for an in-flight close, so repeated close calls reuse it instead of starting
+   * overlapping jQuery slide-up animations.
+   * @type {Promise<void>|null}
+   */
+  #closePromise = null;
+
+  /**
+   * Shared promise for an in-flight render, so a close triggered before the window finishes
+   * rendering waits for the element to exist before closing it.
+   * @type {Promise<void>|null}
+   */
+  #renderPromise = null;
+
+  /**
    * Register the hooks that keep the tally window in sync with the active check.
    * Must be called during system initialization so a restored check can open the window before
    * any application instance has been created lazily by the canvas button.
@@ -54,7 +68,37 @@ export default class GroupCheckApplication extends Application {
 
   render(force=false, options={}) {
     if ( !game.user?.isGM ) return this;
-    return super.render(force, options);
+    // Foundry's _render() no-ops while another render is in progress. Do not replace the tracked
+    // promise in that case, or close() could stop waiting for the first render to finish.
+    if ( this.#renderPromise ) return this;
+    const states = Application.RENDER_STATES;
+    const render = this._render(force, options).catch(err => {
+      this._state = states.ERROR;
+      Hooks.onError("Application#render", err, {
+        msg: `An error occurred while rendering ${this.constructor.name} ${this.appId}`,
+        log: "error",
+        ...options
+      });
+    });
+    this.#renderPromise = render.finally(() => {
+      this.#renderPromise = null;
+    });
+    return this;
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritdoc */
+  close(options={}) {
+    if ( this.#closePromise ) return this.#closePromise;
+    const render = this.#renderPromise ?? Promise.resolve();
+    this.#closePromise = render
+      .catch(() => {})
+      .then(() => super.close(options))
+      .finally(() => {
+        this.#closePromise = null;
+      });
+    return this.#closePromise;
   }
 
   /* -------------------------------------------------- */

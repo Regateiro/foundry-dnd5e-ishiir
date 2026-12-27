@@ -245,7 +245,7 @@ export default class Token5e extends Token {
       }
     }
 
-    // Armor Mastery hit points — drawn last on top with transparency so THP shows through
+    // Armor Mastery hit points — drawn last on top
     if ( armor > 0 ) {
       const ahpPct = displayMax > 0 ? Math.clamped(armor, 0, displayMax) / displayMax : 0;
       const armorWidth = Math.max(0, (ahpPct*w)-(2*bs1));

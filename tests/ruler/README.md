@@ -590,6 +590,14 @@ Full path simulation with all fields computed.
 | `seg0_last` | Segment 0 last flag | `false` | Not last |
 | `seg3_last` | Segment 3 last flag | `true` | Last segment |
 
+## Regression Guards
+
+| Test | Scenario | Expected |
+|------|----------|----------|
+| `compute3DDistance5105Formula` | 5-10-5 diagonal distance formula uses interleaved paired diagonals | Paired diagonal/straight formula present; old additive formula absent |
+| `segmentLabelSceneUnitsGuard` | `_getSegmentLabel` when scene/grid units are missing | Falls back to `"ft"` instead of throwing |
+| `computeDistanceDiagonalRuleGuard` | `_computeDistance` reads the grid's diagonal rule safely | Falls back to `"555"` when `grid.parent` is null |
+
 ## Test Patterns
 
 - **Pure function tests**: Direct function calls with known inputs/outputs

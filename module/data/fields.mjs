@@ -10,6 +10,7 @@ export class AdvancementField extends foundry.data.fields.ObjectField {
    * @returns {typeof BaseAdvancement|null}  The BaseAdvancement class, or null.
    */
   getModelForType(type) {
+    if ( !Object.hasOwn(CONFIG.DND5E.advancementTypes, type) ) return null;
     return CONFIG.DND5E.advancementTypes[type] ?? null;
   }
 

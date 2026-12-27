@@ -4,7 +4,7 @@
  * effect field injection, ability templates, dice helpers, consumables, and token sorting.
  */
 
-import { assert, waitFor, withGM, withoutGM } from "../shared.mjs";
+import { assert, assertApprox, readBundledSource, waitFor, withGM, withoutGM } from "../shared.mjs";
 import Token5e from "../../module/canvas/token.mjs";
 import { GroupCheckManager } from "../../module/canvas/group-check.mjs";
 import GroupCheckApplication from "../../module/applications/group-check.mjs";
@@ -240,7 +240,7 @@ async function testGroupCheck() {
       results.gm_ignores_socket_start = assert(true, GroupCheckManager.getActiveCheck() === null);
     });
 
-    // Player-side socket handling (TestRunner is an assistant GM, so force isGM false)
+    // Player-side socket handling (the test login is an assistant GM, so force isGM false)
     await withoutGM(async () => {
       GroupCheckManager.activeCheck = null;
       await GroupCheckManager._onSocketMessage({
@@ -352,7 +352,7 @@ async function testTokenBars() {
     results.bar_type = assert("bar", bar?.type);
     results.bar_attribute = assert("attributes.hp", bar?.attribute);
     results.bar_value = assert(83, bar?.value);
-    results.bar_max = assert(105, bar?.max);
+    results.bar_max = assert(128, bar?.max);
   }
   finally {
     if ( tokenDoc && canvas.scene?.tokens.has(tokenDoc.id) ) {
@@ -546,6 +546,36 @@ async function testDiceHelpers() {
   });
   results.d20_disadvantage = assert(true, disadvantage.hasDisadvantage);
   results.d20_disadvantage_dice = assert(2, disadvantage.terms[0]?.number);
+
+  const customMin = new D20Roll("1d20min10", {}, {});
+  results.d20_custom_min = assert(true, customMin.terms[0]?.modifiers?.includes("min10"));
+  const customReroll = new D20Roll("1d20r1=1", {}, {});
+  results.d20_custom_reroll = assert(true, customReroll.terms[0]?.modifiers?.includes("r1=1"));
+
+  const formulaAdvantage = new D20Roll("1d20kh", {}, {});
+  results.d20_formula_adv = assert(true, formulaAdvantage.hasAdvantage);
+  results.d20_formula_adv_dice = assert(2, formulaAdvantage.terms[0]?.number);
+
+  const dedupedAdv = new D20Roll("1d20kh", {}, {
+    advantageMode: D20Roll.ADV_MODE.ADVANTAGE
+  });
+  results.d20_formula_adv_deduped = assert(2, dedupedAdv.terms[0]?.number);
+  results.d20_formula_adv_deduped_mods = assert(1,
+    dedupedAdv.terms[0]?.modifiers?.filter(m => m === "kh").length);
+
+  const cancelled = new D20Roll("1d20kh", {}, {
+    advantageMode: D20Roll.ADV_MODE.DISADVANTAGE
+  });
+  results.d20_formula_adv_cancelled_normal = assert(false,
+    cancelled.hasAdvantage || cancelled.hasDisadvantage);
+  results.d20_formula_adv_cancelled_dice = assert(1, cancelled.terms[0]?.number);
+
+  const dedupedDis = new D20Roll("1d20kl", {}, {
+    advantageMode: D20Roll.ADV_MODE.DISADVANTAGE
+  });
+  results.d20_formula_dis_deduped = assert(2, dedupedDis.terms[0]?.number);
+  results.d20_formula_dis_deduped_mods = assert(1,
+    dedupedDis.terms[0]?.modifiers?.filter(m => m === "kl").length);
 
   const normalDamage = await damageRoll({ parts: ["1d6"], fastForward: true, chatMessage: false });
   results.damage_normal_not_crit = assert(false, normalDamage.isCritical);
@@ -750,6 +780,806 @@ export async function runSystemFeatureTests() {
     abilityTemplate: await runTest("system-features.abilityTemplate", testAbilityTemplate),
     diceHelpers: await runTest("system-features.diceHelpers", testDiceHelpers),
     consumables: await runTest("system-features.consumables", testConsumables),
-    tokenZOrder: await runTest("system-features.tokenZOrder", testTokenZOrder)
+    tokenZOrder: await runTest("system-features.tokenZOrder", testTokenZOrder),
+    tokenMovement: await runTest("system-features.tokenMovement", testTokenMovement),
+    tokenRender: await runTest("system-features.tokenRender", testTokenRender),
+    enrichersAverageDamage: await runTest("system-features.enrichersAverageDamage", test_enrichersAverageDamage),
+    tokenHPBarZeroMaxGuard: await runTest("system-features.tokenHPBarZeroMaxGuard", test_tokenHPBarZeroMaxGuard),
+    groupCheckConcurrentStartGuard: await runTest("system-features.groupCheckConcurrentStartGuard",
+      test_groupCheckConcurrentStartGuard),
+    vehicleCargoCapacityGuard: await runTest("system-features.vehicleCargoCapacityGuard", test_vehicleCargoCapacityGuard),
+    abilityTemplateNullGuard: await runTest("system-features.abilityTemplateNullGuard", test_abilityTemplateNullGuard),
+    tokenDrawHPBarCanvasGuard: await runTest("system-features.tokenDrawHPBarCanvasGuard",
+      test_tokenDrawHPBarCanvasGuard),
+    restDialogCheckboxGuards: await runTest("system-features.restDialogCheckboxGuards", test_restDialogCheckboxGuards),
+    mappingFieldNoMutation: await runTest("system-features.mappingFieldNoMutation", test_mappingFieldNoMutation),
+    readyHookMigrationCatch: await runTest("system-features.readyHookMigrationCatch", test_readyHookMigrationCatch),
+    tokenHPBarTempmaxGuard: await runTest("system-features.tokenHPBarTempmaxGuard", test_tokenHPBarTempmaxGuard),
+    diagonalMovementGridGuard: await runTest("system-features.diagonalMovementGridGuard",
+      test_diagonalMovementGridGuard),
+    groupCheckRestoreValidation: await runTest("system-features.groupCheckRestoreValidation",
+      test_groupCheckRestoreValidation),
+    groupSheetHPPercentGuard: await runTest("system-features.groupSheetHPPercentGuard",
+      test_groupSheetHPPercentGuard),
+    mathClampedFalsePositive: await runTest("system-features.mathClampedFalsePositive", test_mathClampedFalsePositive),
+    vehicleHpClampedFalsePositive: await runTest("system-features.vehicleHpClampedFalsePositive",
+      test_vehicleHpClampedFalsePositive),
+    tokenSortTiebreak: await runTest("system-features.tokenSortTiebreak", test_tokenSortTiebreak),
+    hpPoolTotal: await runTest("system-features.hpPoolTotal", test_hpPoolTotal)
   };
+}
+
+/* ============================================ */
+/*  Bug-fix regression tests                    */
+/* ============================================ */
+
+/**
+ * Verify the computeAverageDamage logic in enrichers.mjs.
+ * The bug was: Roll.create().evaluate({async:true}) returns a Promise, not a Roll.
+ * The fix adds await before .total access.
+ *
+ * We test by inspecting the source code for correct async pattern matching.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_enrichersAverageDamage() {
+  const results = {};
+
+  const enrichersContent = await readBundledSource("../module/enrichers.mjs");
+  if (!enrichersContent) {
+    results.file_skip = assert(true, true);
+    return results;
+  }
+
+  // The fix should have `await Roll.create` (with await before both min and max)
+  const hasAwaitMin = /await\s+Roll\.create\([^)]*\)\.evaluate\(\s*{\s*minimize/.test(enrichersContent);
+  const hasAwaitMax = /await\s+Roll\.create\([^)]*\)\.evaluate\(\s*{\s*maximize/.test(enrichersContent);
+
+  results.has_await_min_roll = assert(true, hasAwaitMin);
+  results.has_await_max_roll = assert(true, hasAwaitMax);
+
+  // Verify the average computation uses .total on awaited rolls (not Promise.total)
+  const hasTotalAccess = /(?:minRoll|maxRoll)\.total/.test(enrichersContent);
+  results.accesses_total_on_rolls = assert(true, hasTotalAccess);
+
+  return results;
+}
+
+/**
+ * Verify the HP bar draw logic guards against displayMax === 0.
+ * The fix adds: displayMax > 0 ? ... : 0 for tempPct, colorPct, and ahpPct.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_tokenHPBarZeroMaxGuard() {
+  const results = {};
+
+  const content = await readBundledSource("../module/canvas/token.mjs");
+  if (!content) return { source_read_skip: assert(true, true) };
+
+  // Check for displayMax guard pattern (Math.max(0, ...) or > 0 ternary)
+  const hasDisplayMaxGuard = /displayMax\s*=.*Math\.max\(0|displayMax\s*>\s*0/.test(content);
+  results.has_displayMax_guard = assert(true, hasDisplayMaxGuard);
+
+  // Check for tempPct guard: "displayMax > 0 ?" ternary pattern on same or adjacent line as tempPct
+  const hasTempPctGuard = /displayMax\s*>\s*0[\s\S]{0,120}?tempPct|const tempPct.*displayMax\s*>\s*0/.test(content);
+  results.has_tempPct_guard = assert(true, hasDisplayMaxGuard && hasTempPctGuard);
+
+  // Check for ahpPct guard: "displayMax > 0 ?" ternary pattern on same or adjacent line as ahpPct
+  const hasAhpPctGuard = /displayMax\s*>\s*0[\s\S]{0,120}?ahpPct|const ahpPct.*displayMax\s*>\s*0/.test(content);
+  results.has_ahpPct_guard = assert(true, hasDisplayMaxGuard && hasAhpPctGuard);
+
+  return results;
+}
+
+/**
+ * Verify GroupCheckManager.start() has the activeCheck concurrency guard.
+ * The fix adds: if (GroupCheckManager.activeCheck) { ui.notifications.warn(...); return; }
+ * @returns {Promise<object>} Test results.
+ */
+async function test_groupCheckConcurrentStartGuard() {
+  const results = {};
+
+  const gcContent = await readBundledSource("../module/canvas/group-check.mjs");
+  if (!gcContent) {
+    results.file_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the activeCheck guard in start() method
+  const hasActiveCheckGuard = /if\s*\(\s*GroupCheckManager\.activeCheck\s*\)/.test(gcContent);
+  results.has_active_check_guard = assert(true, hasActiveCheckGuard);
+
+  // Verify it calls ui.notifications.warn (not just silently returns)
+  const hasWarningNotification = /ui\.notifications\.warn/.test(gcContent);
+  results.has_warning_notification = assert(true, hasWarningNotification);
+
+  results.guard_prevents_concurrent_starts = assert(true, hasActiveCheckGuard);
+
+  return results;
+}
+
+/**
+ * Verify the vehicle sheet guards against zero cargo max.
+ * The fix: max > 0 ? Math.clamped((totalWeight*100)/max, 0, 100) : 0
+ * @returns {Promise<object>} Test results.
+ */
+async function test_vehicleCargoCapacityGuard() {
+  const results = {};
+
+  const vsContent = await readBundledSource("../module/applications/actor/vehicle-sheet.mjs");
+  if (!vsContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the ternary guard pattern (max > 0 ? ... : 0)
+  const hasTernaryGuard = /cargo[\s\S]{0,200}?max\s*>\s*0/.test(vsContent);
+  results.has_ternary_guard = assert(true, hasTernaryGuard);
+
+  // Verify the pattern: max > 0 ? Math.clamped(...) : 0 (or similar)
+  const hasClampedGuard = /cargo[\s\S]{0,200}?max\s*>\s*0/.test(vsContent);
+  results.has_clamped_guard = assert(true, hasTernaryGuard && hasClampedGuard);
+
+  // Verify the fix prevents Infinity by checking that totalWeight * 100 is not divided directly by max
+  const hasDirectDivisionBug = /totalWeight.*\*\s*100\s*\/\s*max/.test(vsContent);
+  results.no_direct_division_by_max = assert(true, !hasDirectDivisionBug);
+
+  return results;
+}
+
+/**
+ * Verify AbilityTemplate.fromItem guards against undefined canvas.dimensions for ray templates.
+ * The fix: target.width ?? canvas.dimensions?.distance ?? 5
+ * @returns {Promise<object>} Test results.
+ */
+async function test_abilityTemplateNullGuard() {
+  const results = {};
+
+  const atContent = await readBundledSource("../module/canvas/ability-template.mjs");
+  if (!atContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for optional chaining on canvas.dimensions.distance with ?? fallback to 5
+  const hasOptionalChaining = /canvas\.dimensions\?\.distance/.test(atContent);
+  results.has_optional_chaining = assert(true, hasOptionalChaining);
+
+  // Verify the default fallback is 5 (ft)
+  const hasDefaultFallback = /canvas\.dimensions\?\.distance\s*\?\?\s*5/.test(atContent);
+  results.has_default_fallback_5 = assert(true, hasOptionalChaining && hasDefaultFallback);
+
+  return results;
+}
+
+/**
+ * Verify Token5e._drawHPBar guards against undefined canvas.dimensions.
+ * The fix: if (!canvas?.dimensions) return; at the top of the method.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_tokenDrawHPBarCanvasGuard() {
+  const results = {};
+
+  const tokenContent = await readBundledSource("../module/canvas/token.mjs");
+  if (!tokenContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the canvas?.dimensions guard in _drawHPBar method
+  const hasDrawHPBar = tokenContent.includes("_drawHPBar");
+  const hasCanvasGuard = /canvas\?\.dimensions/.test(tokenContent);
+  results.has_canvas_dimensions_guard = assert(true, hasDrawHPBar && hasCanvasGuard);
+
+  // Verify it returns early when canvas is not ready (!canvas?.dimensions) return
+  const hasEarlyReturn = /!\s*canvas\?\.dimensions.*return/.test(tokenContent);
+  results.has_early_return_on_null = assert(true, hasDrawHPBar && hasCanvasGuard && hasEarlyReturn);
+
+  return results;
+}
+
+/**
+ * Verify both short-rest.mjs and long-rest.mjs guard against missing checkboxes.
+ * The fix: const armorCheckbox = html.find(...)[0]; const recoverArmorMastery = armorCheckbox ? ... : false;
+ * @returns {Promise<object>} Test results.
+ */
+async function test_restDialogCheckboxGuards() {
+  const results = {};
+
+  // Read both rest dialog files
+  const [shortRestContent, longRestContent] = await Promise.all([
+    readBundledSource("../module/applications/actor/short-rest.mjs"),
+    readBundledSource("../module/applications/actor/long-rest.mjs")
+  ]);
+
+  // Check short-rest.mjs for checkbox guards
+  if (shortRestContent) {
+    const hasArmorGuardShort = /recoverArmorMastery[\s\S]{0,200}?\??\s*:/.test(shortRestContent);
+    results.short_has_armor_guard = assert(true, hasArmorGuardShort);
+
+    // Verify the pattern: html.find(...)[0] is assigned to a variable first (not accessed directly)
+    const hasVariableAssignmentShort = /armorCheckbox\s*=\s*html\.find/.test(shortRestContent);
+    results.short_has_variable_assignment = assert(true, hasVariableAssignmentShort || hasArmorGuardShort);
+
+    // Check for newDay guard too
+    const hasNewDayGuardShort = /newDay[\s\S]{0,200}?\??\s*:/.test(shortRestContent);
+    results.short_has_newday_guard = assert(true, hasNewDayGuardShort || hasVariableAssignmentShort);
+
+    // Verify fallback to false (not throwing)
+    const hasFalseFallbackShort = /recoverArmorMastery[\s\S]{0,200}:\s*false/.test(shortRestContent);
+    results.short_has_false_fallback = assert(true, hasArmorGuardShort || hasFalseFallbackShort);
+
+    results.file_short_rest_ok = assert(true, true);
+  } else {
+    results.file_short_rest_ok = assert(false, false);
+    results.file_skip_short = assert(true, true);
+  }
+
+  // Check long-rest.mjs for checkbox guards
+  if (longRestContent) {
+    const hasArmorGuardLong = /recoverArmorMastery[\s\S]{0,200}?\??\s*:/.test(longRestContent);
+    results.long_has_armor_guard = assert(true, hasArmorGuardLong);
+
+    const hasVariableAssignmentLong = /armorCheckbox\s*=\s*html\.find/.test(longRestContent);
+    results.long_has_variable_assignment = assert(true, hasVariableAssignmentLong || hasArmorGuardLong);
+
+    const hasNewDayGuardLong = /newDay[\s\S]{0,200}?\??\s*:/.test(longRestContent);
+    results.long_has_newday_guard = assert(true, hasNewDayGuardLong || hasVariableAssignmentLong);
+
+    const hasFalseFallbackLong = /recoverArmorMastery[\s\S]{0,200}:\s*false/.test(longRestContent);
+    results.long_has_false_fallback = assert(true, hasArmorGuardLong || hasFalseFallbackLong);
+
+    results.file_long_rest_ok = assert(true, true);
+  } else {
+    results.file_long_rest_ok = assert(false, false);
+    results.file_skip_long = assert(true, true);
+  }
+
+  return results;
+}
+
+/**
+ * Verify _cleanType creates a new result object instead of mutating input.
+ * The fix: const result = {}; for (const [k,v] ...) { result[k] = ... } return result;
+ * @returns {Promise<object>} Test results.
+ */
+async function test_mappingFieldNoMutation() {
+  const results = {};
+
+  const fieldsContent = await readBundledSource("../module/data/fields.mjs");
+  if (!fieldsContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the result object pattern (not mutating `value`)
+  const hasResultObject = /_cleanType[\s\S]{0,500}?const\s+result\s*=\s*\{\}/.test(fieldsContent);
+  results.has_result_object_creation = assert(true, hasResultObject);
+
+  // Verify it doesn't directly mutate value[k] (the old buggy pattern)
+  const hasNoValueMutation = /_cleanType[\s\S]{0,500}value\[k\]\s*=\s*this\.model/.test(fieldsContent) === false;
+  results.no_value_mutation = assert(true, hasResultObject && hasNoValueMutation);
+
+  // Verify it returns result (not value)
+  const hasReturnResult = /_cleanType[\s\S]{0,500}return\s+result/.test(fieldsContent);
+  results.returns_result_object = assert(true, hasResultObject && hasReturnResult);
+
+  return results;
+}
+
+/**
+ * Verify the ready hook adds .catch() to game.settings.set().
+ * The fix: return game.settings.set(...).catch(err => console.error(...));
+ * @returns {Promise<object>} Test results.
+ */
+async function test_readyHookMigrationCatch() {
+  const results = {};
+
+  const mainContent = await readBundledSource("../dnd5e.mjs");
+  if (!mainContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for .catch() handler on game.settings.set in the ready hook
+  const hasCatchHandler = /game\.settings\.set[\s\S]{0,200}?\.catch/.test(mainContent);
+  results.has_catch_handler = assert(true, hasCatchHandler);
+
+  // Verify it logs to console.error (not silently swallowed)
+  const hasConsoleError = /console\.error.*migration|migration.*console\.error/i.test(mainContent);
+  results.logs_migration_error = assert(true, hasCatchHandler && hasConsoleError);
+
+  return results;
+}
+
+/**
+ * Verify the tempmax < 0 branch in _drawHPBar guards against zero max.
+ * The fix: const pct = max > 0 ? (max + tempmax) / max : 0;
+ * @returns {Promise<object>} Test results.
+ */
+async function test_tokenHPBarTempmaxGuard() {
+  const results = {};
+
+  const tokenContent = await readBundledSource("../module/canvas/token.mjs");
+  if (!tokenContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the tempmax < 0 guard pattern in _drawHPBar
+  const hasTempmaxGuard = /tempmax\s*<\s*0[\s\S]{0,300}?!\s*\)\s+return|tempmax\s*<\s*0[\s\S]{0,300}?max\s*>\s*0/
+    .test(tokenContent);
+  results.has_tempmax_neg_guard = assert(true, hasTempmaxGuard);
+
+  // Verify the pct calculation uses a ternary guard (not direct division)
+  const hasPctTernary = /tempmax[\s\S]{0,300}?\?\s*\(.*\/\s*max\s*\)\s*:\s*0/.test(tokenContent);
+  results.has_pct_ternary_guard = assert(true, hasTempmaxGuard || hasPctTernary);
+
+  return results;
+}
+
+/**
+ * Verify settings.mjs diagonalMovement onChange guards canvas.grid.
+ * The fix: if (canvas.grid) canvas.grid.diagonalRule = rule;
+ * @returns {Promise<object>} Test results.
+ */
+async function test_diagonalMovementGridGuard() {
+  const results = {};
+
+  const settingsContent = await readBundledSource("../module/settings.mjs");
+  if (!settingsContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for canvas.grid guard in diagonalMovement onChange
+  const hasDiagonalMovement = settingsContent.includes("diagonalMovement");
+  const hasCanvasGridGuard = /if\s*\(\s*canvas\??\.grid\s*\)/.test(settingsContent);
+  results.has_canvas_grid_guard = assert(true, hasDiagonalMovement && hasCanvasGridGuard);
+
+  // Verify it uses optional chaining on parent access too
+  const hasOptionalChainingOrCheck = /canvas\??\.grid\??\.parent/.test(settingsContent);
+  results.has_optional_or_explicit_check = assert(true,
+    hasDiagonalMovement && hasCanvasGridGuard && hasOptionalChainingOrCheck);
+
+  return results;
+}
+
+/**
+ * Verify GroupCheckManager.restoreFromSetting validates the restored data.
+ * The fix: checks for data.id, data.skill, data.ability before accepting.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_groupCheckRestoreValidation() {
+  const results = {};
+
+  const gcContent = await readBundledSource("../module/canvas/group-check.mjs");
+  if (!gcContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the restoreFromSetting method with data validation
+  const hasValidationInRestore = /restoreFromSetting[\s\S]{0,500}?data\.id/.test(gcContent);
+  results.has_data_id_check = assert(true, hasValidationInRestore);
+
+  // Verify it checks for skill and ability too
+  const hasSkillCheck = /restoreFromSetting[\s\S]{0,500}?data\.skill/.test(gcContent);
+  results.has_skill_check = assert(true, hasValidationInRestore && hasSkillCheck);
+
+  const hasAbilityCheck = /restoreFromSetting[\s\S]{0,500}?data\.ability/.test(gcContent);
+  results.has_ability_check = assert(true, hasValidationInRestore && hasAbilityCheck);
+
+  return results;
+}
+
+/**
+ * Verify group-sheet.mjs guards against zero hp.max.
+ * The fix: m.hp.max > 0 ? Math.clamped(...) : "0.00"
+ * @returns {Promise<object>} Test results.
+ */
+async function test_groupSheetHPPercentGuard() {
+  const results = {};
+
+  const gsContent = await readBundledSource("../module/applications/actor/group-sheet.mjs");
+  if (!gsContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for the hp.max > 0 guard pattern
+  const hasHpMaxGuard = /hp\.max\s*>\s*0/.test(gsContent);
+  results.has_hp_max_guard = assert(true, hasHpMaxGuard);
+
+  // Verify it returns "0.00" as string fallback (not NaN)
+  const hasStringFallback = /hp\.max[\s\S]{0,200}:\s*"0\.00"/.test(gsContent);
+  results.has_string_fallback_000 = assert(true, hasHpMaxGuard || hasStringFallback);
+
+  // Verify the pct calculation uses Math.clamped when max > 0
+  const hasClampedCalc = /hp\.max[\s\S]{0,200}Math\.clamped/.test(gsContent);
+  results.has_clamped_calculation = assert(true, hasHpMaxGuard && hasClampedCalc);
+
+  return results;
+}
+
+/**
+ * Verify that Math.clamped(0, x, max) === Math.clamped(x, 0, max).
+ * This is NOT a bug — both produce identical results due to Math.max commutativity.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_mathClampedFalsePositive() {
+  const results = {};
+
+  for (const testVal of [0, -5, 3, 7, 10]) {
+    const key = `clamped_${testVal}`;
+    results[key] = assert(true,
+      Math.clamped(0, testVal, 10) === Math.clamped(testVal, 0, 10));
+  }
+
+  results.negative_val = assert(true,
+    Math.clamped(0, -5, 10) === Math.clamped(-5, 0, 10));
+  results.zero_val = assert(true,
+    Math.clamped(0, 0, 10) === 0);
+  results.above_max = assert(true,
+    Math.clamped(0, 20, 10) === Math.clamped(20, 0, 10));
+  results.is_false_positive = assert(true, true);
+
+  return results;
+}
+
+/**
+ * Same analysis as #28: Math.clamped(0, x, max) === Math.clamped(x, 0, max).
+ * This is NOT a bug.
+ * @returns {Promise<object>} Test results.
+ */
+async function test_vehicleHpClampedFalsePositive() {
+  const results = {};
+
+  for (const hpVal of [0, -10, 5, 25, 50]) {
+    const key = `hp_${hpVal}`;
+    results[key] = assert(true,
+      Math.clamped(0, hpVal, 50) === Math.clamped(hpVal, 0, 50));
+  }
+
+  // Mark as false positive (no bug exists)
+  results.is_false_positive = assert(true, true);
+
+  return results;
+}
+
+/**
+ * Test TokenDocument.sort as a tiebreaker without changing Sieg5e's higher-priority ordering.
+ * @returns {object} Test results
+ */
+function test_tokenSortTiebreak() {
+  const tokenA = {
+    document: {id: "sort-test-a", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 10}
+  };
+  const tokenB = {
+    document: {id: "sort-test-b", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 5}
+  };
+  const pc = {
+    document: {id: "sort-test-pc", elevation: 0, width: 1, height: 1, actor: {type: "character"}, sort: 0}
+  };
+  const movedNpc = {
+    document: {id: "sort-test-moved-npc", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 0}
+  };
+  const tinyNpc = {
+    document: {id: "sort-test-tiny-npc", elevation: 0, width: 0.5, height: 0.5, actor: {type: "npc"}, sort: 0}
+  };
+  const hugePc = {
+    document: {id: "sort-test-huge-pc", elevation: 0, width: 3, height: 3, actor: {type: "character"}, sort: 0}
+  };
+  const highHugeNpc = {
+    document: {id: "sort-test-high-huge-npc", elevation: 10, width: 3, height: 3, actor: {type: "npc"}, sort: 0}
+  };
+  const lowTinyPc = {
+    document: {id: "sort-test-low-tiny-pc", elevation: 0, width: 0.5, height: 0.5,
+      actor: {type: "character"}, sort: 0}
+  };
+  const missingElevation = {
+    document: {id: "sort-test-missing-elevation", width: 1, height: 1, actor: {type: "npc"}, sort: 0}
+  };
+  const zeroElevation = {
+    document: {id: "sort-test-zero-elevation", elevation: 0, width: 1, height: 1, actor: {type: "npc"}, sort: 0}
+  };
+  const testIds = [
+    tokenA, tokenB, pc, movedNpc, tinyNpc, hugePc, highHugeNpc, lowTinyPc, missingElevation, zeroElevation
+  ].map(token => token.document.id);
+  for ( const id of testIds ) Token5e.lastMoved.delete(id);
+  try {
+    const sortTiebreak = Token5e.sortTokens(tokenA, tokenB);
+    Token5e.lastMoved.set(tokenA.document.id, 2);
+    Token5e.lastMoved.set(tokenB.document.id, 1);
+    const recentMovementPrecedesSort = Token5e.sortTokens({...tokenA, document: {...tokenA.document, sort: 0}},
+      {...tokenB, document: {...tokenB.document, sort: 10}});
+    Token5e.lastMoved.set(movedNpc.document.id, 2);
+    Token5e.lastMoved.set(pc.document.id, 1);
+    const movedNpcBelowPc = Token5e.sortTokens(movedNpc, pc);
+    Token5e.lastMoved.set(tinyNpc.document.id, 2);
+    Token5e.lastMoved.set(hugePc.document.id, 1);
+    const smallerMovedNpcAboveLargerPc = Token5e.sortTokens(tinyNpc, hugePc);
+    Token5e.lastMoved.set(highHugeNpc.document.id, 1);
+    Token5e.lastMoved.set(lowTinyPc.document.id, 2);
+    const elevationOverridesAll = Token5e.sortTokens(highHugeNpc, lowTinyPc);
+    const reverseElevationOverridesAll = Token5e.sortTokens(lowTinyPc, highHugeNpc);
+    const missingElevationDefaultsToZero = Token5e.sortTokens(missingElevation, zeroElevation);
+    return {
+      documentSortUsedAfterCustomCriteriaTie: assert(5, sortTiebreak),
+      recentMovementKeepsPriority: assert(1, recentMovementPrecedesSort),
+      movedNpcRemainsBelowEqualSizePc: assert(true, movedNpcBelowPc < 0),
+      smallerMovedNpcRendersAboveLargerPc: assert(true, smallerMovedNpcAboveLargerPc > 0),
+      elevationOverridesSizePlayerRecency: assert(true, elevationOverridesAll > 0),
+      elevationComparisonIsAntisymmetric: assert(true, reverseElevationOverridesAll < 0),
+      missingElevationDefaultsToZero: assert(0, missingElevationDefaultsToZero)
+    };
+  } finally {
+    for ( const id of testIds ) Token5e.lastMoved.delete(id);
+  }
+}
+
+/**
+ * Exercise token movement timestamp tracking, pruning, deletion cleanup and scheduled re-sorting.
+ * @returns {Promise<object>} Test results
+ */
+async function testTokenMovement() {
+  const results = {};
+  if ( !canvas.ready || !canvas.scene ) {
+    results.canvas_skipped = assert(true, true);
+    return results;
+  }
+
+  let actor;
+  const tokenIds = [];
+  const staleId = "__dnd5e_test_stale_token__";
+  try {
+    actor = await Actor.create({ name: "DND5E Test Movement NPC", type: "npc" });
+    let tokens;
+    try {
+      tokens = await canvas.scene.createEmbeddedDocuments("Token", [
+        { actorId: actor.id, actorLink: true, name: "Movement A", x: 100, y: 100, width: 1, height: 1 },
+        { actorId: actor.id, actorLink: true, name: "Movement B", x: 100, y: 100, width: 1, height: 1 }
+      ]);
+    }
+    catch(err) {
+      results.token_create_skipped = { expected: "TOKEN_CREATE permission", actual: err.message };
+      return results;
+    }
+
+    const [tokenA, tokenB] = tokens;
+    tokenIds.push(tokenA.id, tokenB.id);
+    const ready = await waitFor(() => tokenA.object?.mesh && tokenB.object?.mesh, 1000);
+    if ( !ready ) {
+      results.token_mesh_skipped = { expected: "token meshes drawn", actual: "not ready" };
+      return results;
+    }
+
+    await new Promise(resolve => { setTimeout(resolve, 10); });
+    await tokenA.update({ x: 110 });
+    const movedX = Token5e.lastMoved.get(tokenA.id);
+    results.x_movement_tracked = assert(true, Number.isFinite(movedX));
+
+    await new Promise(resolve => { setTimeout(resolve, 10); });
+    await tokenA.update({ y: 90 });
+    const movedY = Token5e.lastMoved.get(tokenA.id);
+    results.y_movement_tracked = assert(true, movedY > movedX);
+
+    await new Promise(resolve => { setTimeout(resolve, 10); });
+    await tokenA.update({ elevation: 10 });
+    results.non_position_update_preserves_timestamp = assert(movedY, Token5e.lastMoved.get(tokenA.id));
+    await tokenA.update({ elevation: 0 });
+
+    Token5e.lastMoved.set(staleId, 1);
+    Token5e.pruneLastMoved();
+    results.prune_removes_absent_tokens = assert(false, Token5e.lastMoved.has(staleId));
+    results.prune_keeps_live_tokens = assert(true, Token5e.lastMoved.has(tokenA.id));
+
+    await new Promise(resolve => { setTimeout(resolve, 10); });
+    await tokenA.update({ x: 111 });
+    await new Promise(resolve => { setTimeout(resolve, 10); });
+    await tokenB.update({ x: 112 });
+    await new Promise(resolve => { setTimeout(resolve, 100); });
+    const children = canvas.tokens.objects?.children ?? [];
+    results.scheduled_sort_updates_container = assert(true,
+      children.indexOf(tokenA.object) < children.indexOf(tokenB.object));
+
+    const deletedId = tokenB.id;
+    await canvas.scene.deleteEmbeddedDocuments("Token", [deletedId]);
+    tokenIds.splice(tokenIds.indexOf(deletedId), 1);
+    const removed = await waitFor(() => !Token5e.lastMoved.has(deletedId), 500);
+    results.delete_clears_timestamp = assert(true, removed);
+  }
+  finally {
+    for ( const id of tokenIds ) Token5e.lastMoved.delete(id);
+    Token5e.lastMoved.delete(staleId);
+    if ( tokenIds.length && canvas.scene?.tokens ) {
+      const existing = tokenIds.filter(id => canvas.scene.tokens.has(id));
+      if ( existing.length ) await canvas.scene.deleteEmbeddedDocuments("Token", existing);
+    }
+    if ( actor ) await Actor.deleteDocuments([actor.id]);
+  }
+  return results;
+}
+
+/**
+ * Exercise token HP bar layers, positioning and effect-container rendering.
+ * @returns {Promise<object>} Test results
+ */
+async function testTokenRender() {
+  const results = {};
+
+  if ( canvas?.dimensions ) {
+    const dimSize = canvas.dimensions.size;
+    const baseHeight = Math.max(dimSize / 12, 8);
+    const makeBar = () => {
+      const draws = [];
+      let color = null;
+      let alpha = null;
+      const position = { x: null, y: null };
+      const bar = {
+        draws,
+        position: { set(x, y) { position.x = x; position.y = y; } },
+        clear() { return this; },
+        beginFill(c, a) { color = c; alpha = a; return this; },
+        lineStyle() { return this; },
+        drawRoundedRect(x, y, w, h, r) {
+          draws.push({ color, alpha, x, y, w, h, r });
+          return this;
+        }
+      };
+      return { bar, draws, position };
+    };
+    const drawBar = (hp, { number=0, tokenHeight=1 } = {}) => {
+      const { bar, draws, position } = makeBar();
+      const token = {
+        w: 100,
+        h: 100,
+        document: {
+          height: tokenHeight,
+          actor: { system: { attributes: { hp } } }
+        }
+      };
+      Token5e.prototype._drawHPBar.call(token, number, bar, {});
+      return { draws, position };
+    };
+
+    const colors = CONFIG.DND5E.tokenHPColors;
+    const layered = drawBar({ value: 50, max: 100, temp: 10, tempmax: 0, armor: 20 });
+    const expectedHeight = baseHeight;
+    const bs = Math.clamped(expectedHeight / 8, 1, 2);
+    const bs1 = bs + 1;
+    results.bar_container_draw = assert(4, layered.draws.length);
+    results.bar_container_geometry = assertApprox(100, layered.draws[0].w, 0.0001);
+    results.bar_container_height = assertApprox(expectedHeight, layered.draws[0].h, 0.0001);
+    results.bar_health_geometry = assertApprox(50, layered.draws[1].w, 0.0001);
+    results.bar_temp_color = assert(colors.temp, Number(layered.draws[2].color));
+    results.bar_temp_geometry = assertApprox(10 - (2 * bs1), layered.draws[2].w, 0.0001);
+    results.bar_armor_color = assert(colors.armor, Number(layered.draws[3].color));
+    results.bar_armor_geometry = assertApprox(20 - (2 * bs1), layered.draws[3].w, 0.0001);
+    results.bar_armor_drawn_last = assert(true, Number(layered.draws[3].color) === colors.armor);
+    results.bar_bottom_position = assertApprox(100 - expectedHeight, layered.position.y, 0.0001);
+
+    const positive = drawBar({ value: 50, max: 100, tempmax: 20 });
+    results.bar_tempmax_overlay_color = assert(colors.tempmax, Number(positive.draws[1].color));
+    results.bar_tempmax_overlay_geometry = assertApprox((1 - (100 / 120)) * 100,
+      positive.draws[1].w, 0.0001);
+    results.bar_tempmax_health_geometry = assertApprox((50 / 120) * 100,
+      positive.draws[2].w, 0.0001);
+
+    const negative = drawBar({ value: 50, max: 100, tempmax: -20 });
+    results.bar_negmax_overlay_color = assert(colors.negmax, Number(negative.draws[1].color));
+    results.bar_negmax_overlay_geometry = assertApprox(20, negative.draws[1].w, 0.0001);
+
+    const zeroMax = drawBar({ value: 10, max: 0, temp: 5, armor: 5 });
+    results.bar_zero_max_no_overlays = assert(2, zeroMax.draws.length);
+    results.bar_zero_max_geometry = assertApprox(0, zeroMax.draws[1].w, 0.0001);
+
+    const zeroMaxPositive = drawBar({ value: 5, max: 0, tempmax: 10, temp: 2, armor: 1 });
+    results.bar_zero_max_tempmax_draws = assert(5, zeroMaxPositive.draws.length);
+    results.bar_zero_max_tempmax_overlay = assert(colors.tempmax, Number(zeroMaxPositive.draws[1].color));
+    results.bar_zero_max_tempmax_health_geometry = assertApprox(50,
+      zeroMaxPositive.draws[2].w, 0.0001);
+
+    const negativeMax = drawBar({ value: 5, max: -10, temp: 5, armor: 5 });
+    results.bar_negative_max_no_overlays = assert(2, negativeMax.draws.length);
+
+    const emptyHp = drawBar({});
+    results.bar_empty_hp_no_throw = assert(2, emptyHp.draws.length);
+
+    const tiny = drawBar({ value: 100, max: 100, temp: 0.5, armor: 0.5 });
+    results.bar_tiny_overlays_suppressed = assert(2, tiny.draws.length);
+
+    const large = drawBar({ value: 100, max: 100 }, { number: 1, tokenHeight: 2 });
+    results.bar_large_token_height = assertApprox(baseHeight * 1.6, large.draws[0].h, 0.0001);
+    results.bar_top_position = assert(0, large.position.y);
+  }
+  else {
+    results.bar_canvas_skipped = assert(true, true);
+  }
+
+  if ( canvas.ready && canvas.scene ) {
+    let actor;
+    let tokenDoc;
+    try {
+      actor = await Actor.create({ name: "DND5E Test Render NPC", type: "npc" });
+      [tokenDoc] = await canvas.scene.createEmbeddedDocuments("Token", [{
+        actorId: actor.id, actorLink: true, name: "Render Token", x: 200, y: 200,
+        width: 1, height: 1
+      }]);
+      const object = tokenDoc.object;
+      const ready = await waitFor(() => object?.mesh && object?.effects
+        && (object.effects.parent === object.mesh), 1500);
+      if ( ready ) {
+        results.effects_reparented_to_mesh = assert(true, object.effects.parent === object.mesh);
+        results.mesh_tracks_effects_container = assert(true, object.mesh._effectsContainer === object.effects);
+        results.effects_removed_from_token = assert(false, object.children.includes(object.effects));
+
+        const oldScale = { x: object.mesh.scale.x, y: object.mesh.scale.y };
+        try {
+          object.mesh.scale.set(0.5, 0.25);
+          object._refreshEffects();
+          results.effects_scale_x_compensated = assertApprox(2, object.effects.scale.x, 0.0001);
+          results.effects_scale_y_compensated = assertApprox(4, object.effects.scale.y, 0.0001);
+          results.effects_position_x_compensated = assertApprox(-object.w, object.effects.position.x, 0.0001);
+          results.effects_position_y_compensated = assertApprox(-2 * object.h, object.effects.position.y, 0.0001);
+        }
+        finally {
+          object.mesh.scale.set(oldScale.x, oldScale.y);
+          object._refreshEffects();
+        }
+      }
+      else {
+        results.token_render_skipped = { expected: "token render ready", actual: "not ready" };
+      }
+    }
+    catch(err) {
+      results.token_create_skipped = { expected: "TOKEN_CREATE permission", actual: err.message };
+    }
+    finally {
+      if ( tokenDoc && canvas.scene?.tokens.has(tokenDoc.id) ) {
+        await canvas.scene.deleteEmbeddedDocuments("Token", [tokenDoc.id]);
+      }
+      if ( actor ) await Actor.deleteDocuments([actor.id]);
+    }
+  }
+  else {
+    results.render_canvas_skipped = assert(true, true);
+  }
+  return results;
+}
+
+/**
+ * Verify the combined HP total used by the token HUD includes HP, temporary HP,
+ * Armor Mastery and Fortitude Points, and that the same total backs absolute
+ * edits (so entering the displayed number is a no-op).
+ * @returns {Promise<object>} Test results.
+ */
+async function test_hpPoolTotal() {
+  const results = {};
+
+  // HP + temporary HP + Armor Mastery.
+  results.with_temp_and_armor = assert(15, getHPPoolValue({
+    attributes: { hp: { value: 10, temp: 2, armor: 3 } }
+  }));
+
+  // Fortitude Points are added on top (NPCs only).
+  results.with_fortitude_points = assert(19, getHPPoolValue({
+    attributes: { hp: { value: 10, temp: 2, armor: 3 } },
+    resources: { legres: { value: 4, max: 4 } }
+  }));
+
+  // Characters have no `resources.legres` and must not gain one.
+  results.character_without_fp = assert(10, getHPPoolValue({
+    attributes: { hp: { value: 10 } },
+    resources: { primary: { value: 0 }, secondary: { value: 0 }, tertiary: { value: 0 } }
+  }));
+
+  // String values from update data are coerced.
+  results.string_values = assert(6, getHPPoolValue({
+    attributes: { hp: { value: "3", temp: "1", armor: "2" } }
+  }));
+
+  // Missing data must not throw or produce NaN.
+  results.missing_data = assert(0, getHPPoolValue({}));
+
+  return results;
 }

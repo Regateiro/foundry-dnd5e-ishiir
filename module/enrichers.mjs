@@ -13,10 +13,15 @@ const averageDamageCache = new Map();
 /** Maximum number of entries retained in {@link averageDamageCache}. */
 const AVERAGE_DAMAGE_CACHE_LIMIT = 500;
 
+let enrichersRegistered = false;
+
 /**
  * Set up the custom text enricher.
  */
 export function registerCustomEnrichers() {
+  if ( enrichersRegistered ) return;
+  enrichersRegistered = true;
+
   CONFIG.TextEditor.enrichers.push({
     pattern: /\[\[\/(?<type>check|damage|save|skill|tool) (?<config>[^\]]+)]](?:{(?<label>[^}]+)})?/gi,
     enricher: enrichString

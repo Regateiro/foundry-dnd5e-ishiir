@@ -140,35 +140,64 @@ export default class D20Roll extends Roll {
 
     const d20 = this.terms[0];
 
-    // Preserve any custom modifiers set via the skill's formula field (e.g. "r<2", "min10" from "1d20r<2min10")
-    const customModifiers = d20.modifiers.filter(m => !["kh", "kl", "r1=1", "min10"].includes(m));
-    d20.modifiers = [];
+    // Preserve custom modifiers set via the skill's formula field (e.g. "r<2", "min10").
+    // Advantage modifiers are combined with the roll options below so matching sources deduplicate
+    // and opposing sources cancel to a normal single roll.
+    const formulaAdvantage = d20.modifiers.includes("kh");
+    const formulaDisadvantage = d20.modifiers.includes("kl");
+    const customModifiers = d20.modifiers.filter(m => !["kh", "kl"].includes(m));
+
+    let advantage = this.hasAdvantage;
+    let disadvantage = this.hasDisadvantage;
+    if ( formulaAdvantage && formulaDisadvantage ) {
+      advantage = false;
+      disadvantage = false;
+    } else if ( formulaAdvantage ) {
+      if ( disadvantage ) {
+        advantage = false;
+        disadvantage = false;
+      }
+      else advantage = true;
+    } else if ( formulaDisadvantage ) {
+      if ( advantage ) {
+        advantage = false;
+        disadvantage = false;
+      }
+      else disadvantage = true;
+    }
+    this.options.advantageMode = advantage ? D20Roll.ADV_MODE.ADVANTAGE
+      : disadvantage ? D20Roll.ADV_MODE.DISADVANTAGE : D20Roll.ADV_MODE.NORMAL;
+
+    const modifiers = [];
+    const addModifier = modifier => {
+      if ( !modifiers.includes(modifier) ) modifiers.push(modifier);
+    };
 
     // Halfling Lucky / Expert Feat
-    if ( this.options.halflingLucky || this.options.expert ) d20.modifiers.push("r1=1");
+    if ( this.options.halflingLucky || this.options.expert ) addModifier("r1=1");
 
     // Handle Advantage or Disadvantage
-    if ( this.hasAdvantage ) {
+    if ( advantage ) {
       d20.number = this.options.elvenAccuracy
                    || this.options.bladeMastery
                    || this.options.tripleAdvantage ? 3 : 2;
-      d20.modifiers.push("kh");
+      addModifier("kh");
       d20.options.advantage = true;
     }
-    else if ( this.hasDisadvantage ) {
+    else if ( disadvantage ) {
       d20.number = 2;
-      d20.modifiers.push("kl");
+      addModifier("kl");
       d20.options.disadvantage = true;
     }
     else d20.number = 1;
 
     // Reapply custom modifiers after system modifiers
-    d20.modifiers.push(...customModifiers);
+    for ( const modifier of customModifiers ) addModifier(modifier);
 
     // Reliable Talent — applied after custom modifiers so it covers all results (including rerolls)
-    if ( this.options.reliableTalent ) {
-      if ( !customModifiers.some(m => m.startsWith("min")) ) d20.modifiers.push("min10");
-    }
+    if ( this.options.reliableTalent && !modifiers.some(m => m.startsWith("min")) ) addModifier("min10");
+
+    d20.modifiers = modifiers;
 
     // Assign critical and fumble thresholds
     if ( this.options.critical ) d20.options.critical = this.options.critical;

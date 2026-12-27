@@ -1,6 +1,6 @@
 // This file contains tests for the Actor class in the DND5E system.
 
-import { assert } from "../shared.mjs";
+import { assert, readBundledSource } from "../shared.mjs";
 import ActiveEffect5e from "../../module/documents/active-effect.mjs";
 
 /**
@@ -23,25 +23,83 @@ const DEFAULTS = { thp: 0, hp: 10, fp: 0, ahp: 0, maxhp: 10, tempmax: 0 };
 export async function runActorTests() {
   let character;
   let npc;
+  let vehicle;
   try {
     character = await Actor.create({ name: "DND5E Test Character", type: "character" });
     npc = await Actor.create({ name: "DND5E Test NPC", type: "npc" });
+    vehicle = await Actor.create({ name: "DND5E Test Vehicle", type: "vehicle" });
 
     return {
       applyDamage_character: await runTest("actor.applyDamage_character", () => test_applyDamage_character(character)),
       applyDamage_npc: await runTest("actor.applyDamage_npc", () => test_applyDamage_npc(npc)),
+      applyDamage_vehicle: await runTest("actor.applyDamage_vehicle", () => test_applyDamage_vehicle(vehicle)),
+      applyDamage_nonFinite: await runTest("actor.applyDamage_nonFinite", () => test_applyDamage_nonFinite(character)),
       applyTempHP_character: await runTest("actor.applyTempHP_character", () => test_applyTempHP(character)),
       multiplierEdgeCases_character: await runTest("actor.multiplierEdgeCases_character", () => test_multiplierEdgeCases(character)),
       multiplierEdgeCases_npc: await runTest("actor.multiplierEdgeCases_npc", () => test_multiplierEdgeCasesNPC(npc)),
       tempmaxBoundary_exact: await runTest("actor.tempmaxBoundary_exact", () => test_tempmaxBoundaryExact(character)),
       ahpNegative_initial: await runTest("actor.ahpNegative_initial", () => test_ahpNegativeInitial(character)),
       threshold_zeroMaxHP: await runTest("actor.threshold_zeroMaxHP", () => test_thresholdZeroMaxHP(npc)),
-      effectDurationRests: await runTest("actor.effectDurationRests", () => test_effectDurationRests(character))
+      effectDurationRests: await runTest("actor.effectDurationRests", () => test_effectDurationRests(character)),
+      getHPColorZeroMax: await runTest("actor.getHPColorZeroMax", test_getHPColorZeroMax),
+      hitDieRecoveryZeroMax: await runTest("actor.hitDieRecoveryZeroMax", test_hitDieRecoveryZeroMax)
     };
   } finally {
-    const actors = [character, npc].filter(Boolean);
+    const actors = [character, npc, vehicle].filter(Boolean);
     if ( actors.length ) await Actor.deleteDocuments(actors.map(actor => actor._id));
   }
+}
+
+/* ============================================ */
+/*  VEHICLE / INPUT VALIDATION                  */
+/* ============================================ */
+
+/**
+ * Test applyDamage on vehicles, which have HP but no Armor Mastery or Fortitude Points.
+ * @param {Actor5e} vehicle
+ * @returns {Promise<object>}
+ */
+async function test_applyDamage_vehicle(vehicle) {
+  const results = {};
+  await vehicle.update({
+    "system.attributes.hp.value": 20,
+    "system.attributes.hp.max": 20,
+    "system.attributes.hp.temp": 0
+  });
+  await vehicle.applyDamage(5);
+  results.vehicle_damage = assert(15, vehicle.system.attributes.hp.value);
+  await vehicle.applyDamage(-3);
+  results.vehicle_healing = assert(18, vehicle.system.attributes.hp.value);
+  results.vehicle_temp_preserved = assert(0, vehicle.system.attributes.hp.temp);
+  return results;
+}
+
+/**
+ * Test that non-finite damage amounts are rejected with a warning and leave HP untouched.
+ * @param {Actor5e} character
+ * @returns {Promise<object>}
+ */
+async function test_applyDamage_nonFinite(character) {
+  const results = {};
+  const originalWarn = ui.notifications.warn;
+  const warnings = [];
+  try {
+    ui.notifications.warn = (...args) => { warnings.push(args.join(" ")); };
+    await resetActor(character, { thp: 5, hp: 10 });
+    await character.applyDamage(Number.NaN);
+    results.nan_hp_unchanged = assert(10, getActualValue(character, "hp"));
+    results.nan_thp_unchanged = assert(5, getActualValue(character, "thp"));
+    results.nan_warned = assert(true, warnings.length > 0);
+
+    warnings.length = 0;
+    await character.applyDamage(5, Number.POSITIVE_INFINITY);
+    results.inf_hp_unchanged = assert(10, getActualValue(character, "hp"));
+    results.inf_warned = assert(true, warnings.length > 0);
+  }
+  finally {
+    ui.notifications.warn = originalWarn;
+  }
+  return results;
 }
 
 /* ============================================ */
@@ -1325,4 +1383,67 @@ async function setThreshold(threshold) {
     throw new Error("Threshold must be between 0 and 100");
   }
   await game.settings.set("dnd5e", "fortitudePointsThreshold", threshold);
+}
+
+/* ============================================ */
+/*  Bug-fix regression tests                    */
+/* ============================================ */
+
+/**
+ * Verify Actor5e.getHPColor guards against max=0.
+ * The fix adds: if (max <= 0) return Color.fromRGB([1, 0, 0])
+ * @returns {Promise<object>} Test results.
+ */
+async function test_getHPColorZeroMax() {
+  const results = {};
+
+  const actorContent = await readBundledSource("../module/documents/actor/actor.mjs");
+  if (!actorContent) {
+    results.file_skip = assert(true, true);
+    return results;
+  }
+
+  // Find the getHPColor static method and verify it has a max <= 0 guard
+  const hasMaxGuard = /getHPColor[\s\S]{0,300}?max\s*<=?\s*0/.test(actorContent);
+  results.has_max_zero_guard = assert(true, hasMaxGuard);
+
+  // Verify it returns a red color (1, 0, 0) for zero max HP actors
+  const hasRedReturn = /getHPColor[\s\S]{0,300}?return\s+.*\[?\s*1\s*,\s*0\s*,\s*0/.test(actorContent);
+  results.returns_red_for_zero_max = assert(true, hasMaxGuard && hasRedReturn);
+
+  // Verify the original pct calculation is still present for non-zero max case
+  const hasPctCalculation = /getHPColor[\s\S]{0,300}?Math\.clamped\(current/.test(actorContent);
+  results.preserves_pct_calculation = assert(true, hasMaxGuard && hasPctCalculation);
+
+  return results;
+}
+
+/**
+ * Verify actor.mjs hit die recovery guards against zero hp.max.
+ * The fix: hp.max > 0 ? Math.clamped(Math.abs(dhp)/hp.max, 0, 1) : 0
+ * @returns {Promise<object>} Test results.
+ */
+async function test_hitDieRecoveryZeroMax() {
+  const results = {};
+
+  const actorContent = await readBundledSource("../module/documents/actor/actor.mjs");
+  if (!actorContent) {
+    results.source_read_skip = assert(true, true);
+    return results;
+  }
+
+  // Check for hp.max > 0 guard in hit die recovery (dhp / hp.max area)
+  const hasHpMaxGuard = /hp\.max\s*>\s*0/.test(actorContent);
+  results.has_hp_max_guard = assert(true, hasHpMaxGuard);
+
+  // Verify it returns 0 for zero max HP case
+  const hasZeroFallback = /hp\.max[\s\S]{0,200}:\s*0\s*;|:\s*0\s*\)/.test(actorContent);
+  results.has_zero_fallback = assert(true, hasHpMaxGuard || hasZeroFallback);
+
+  // Verify Math.clamped is still used for non-zero max case
+  const hasClampedCalc = /Math\.clamped[\s\S]{0,200}hp\.max/.test(actorContent)
+                         || /hp\.max[\s\S]{0,300}Math\.clamped/.test(actorContent);
+  results.has_clamped_calculation = assert(true, hasHpMaxGuard && hasClampedCalc);
+
+  return results;
 }

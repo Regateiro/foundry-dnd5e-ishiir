@@ -124,9 +124,23 @@ export default class AbilityTemplate extends MeasuredTemplate {
       // Activate listeners
       canvas.stage.on("mousemove", this.#events.move);
       canvas.stage.on("mousedown", this.#events.confirm);
-      canvas.app.view.oncontextmenu = this.#events.cancel;
-      canvas.app.view.onwheel = this.#events.rotate;
+      canvas.app.view.addEventListener("contextmenu", this.#events.cancel);
+      canvas.app.view.addEventListener("wheel", this.#events.rotate);
     });
+  }
+
+  /* -------------------------------------------- */
+
+  /**
+   * Remove the preview listeners from the canvas and view.
+   */
+  _cleanupPreviewListeners() {
+    if ( !this.#events ) return;
+    canvas.stage?.off("mousemove", this.#events.move);
+    canvas.stage?.off("mousedown", this.#events.confirm);
+    const view = canvas.app?.view;
+    view?.removeEventListener("contextmenu", this.#events.cancel);
+    view?.removeEventListener("wheel", this.#events.rotate);
   }
 
   /* -------------------------------------------- */
@@ -137,10 +151,7 @@ export default class AbilityTemplate extends MeasuredTemplate {
    */
   async _finishPlacement(event) {
     this.layer._onDragLeftCancel(event);
-    canvas.stage.off("mousemove", this.#events.move);
-    canvas.stage.off("mousedown", this.#events.confirm);
-    canvas.app.view.oncontextmenu = null;
-    canvas.app.view.onwheel = null;
+    this._cleanupPreviewListeners();
     this.#initialLayer.activate();
     await this.actorSheet?.maximize();
   }
@@ -190,7 +201,7 @@ export default class AbilityTemplate extends MeasuredTemplate {
     const interval = canvas.grid.type === CONST.GRID_TYPES.GRIDLESS ? 0 : 2;
     const destination = canvas.grid.getSnappedPosition(this.document.x, this.document.y, interval);
     this.document.updateSource(destination);
-    this.#events.resolve(canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [this.document.toObject()]));
+    this.#events?.resolve(canvas.scene.createEmbeddedDocuments("MeasuredTemplate", [this.document.toObject()]));
   }
 
   /* -------------------------------------------- */
@@ -212,7 +223,20 @@ export default class AbilityTemplate extends MeasuredTemplate {
    */
   async _onCancelPlacement(event) {
     await this._finishPlacement(event);
-    this.#events.reject();
+    this.#events?.reject();
+  }
+
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  _destroy(options) {
+    if ( this.#events ) {
+      this._cleanupPreviewListeners();
+      const events = this.#events;
+      this.#events = null;
+      events.reject?.();
+    }
+    super._destroy(options);
   }
 
 }

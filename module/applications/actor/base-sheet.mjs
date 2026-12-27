@@ -1014,7 +1014,7 @@ export default class ActorSheet5e extends ActorSheetMixin(ActorSheet) {
     this._onDropResetData(itemData);
 
     // Stack identical consumables
-    const stacked = this._onDropStackConsumables(itemData);
+    const stacked = await this._onDropStackConsumables(itemData);
     if ( stacked ) return false;
 
     // Ensure that this item isn't violating the singleton rule
