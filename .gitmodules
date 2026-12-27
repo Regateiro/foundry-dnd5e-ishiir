@@ -1,0 +1,12 @@
+[submodule "personal_modules/BetterCombatDamage"]
+	path = personal_modules/BetterCombatDamage
+	url = git@github.com:Regateiro/BetterCombatDamage.git
+[submodule "personal_modules/MonsterBlocks"]
+	path = personal_modules/MonsterBlocks
+	url = git@github.com:Regateiro/MonsterBlocks.git
+[submodule "personal_modules/MorbyActiveEffects"]
+	path = personal_modules/MorbyActiveEffects
+	url = git@github.com:Regateiro/MorbyActiveEffects.git
+[submodule "personal_modules/DevBridge"]
+	path = personal_modules/DevBridge
+	url = git@github.com:Regateiro/foundry-devbridge.git
