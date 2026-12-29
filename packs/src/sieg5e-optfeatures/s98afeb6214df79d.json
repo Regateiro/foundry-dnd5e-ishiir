@@ -73,10 +73,10 @@
   "_id": "s98afeb6214df79d",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777210591073,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s98afeb6214df79d",

@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "monk",
     "identifier": "monk-way-of-the-open-hand",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -56,10 +60,10 @@
   "img": "icons/skills/social/wave-halt-stop.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428310,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s00376bb50523232",

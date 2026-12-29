@@ -1,0 +1,173 @@
+{
+  "_id": "s4255979ab0916a1",
+  "name": "Warlock: The Genie (Dao)",
+  "type": "subclass",
+  "system": {
+    "source": "Ishiir",
+    "classIdentifier": "warlock",
+    "identifier": "warlock-the-genie-dao",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
+    "advancement": [
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sb294287fae924ea"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 6,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sfe87f721e2cb465"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 10,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.scb1b4332db35eac"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 14,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s62d131483cd522c"
+          ]
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.75dFfWgZanlB2NkQ",
+            "Compendium.world.spells-ishiir-players.SAvRh2heIQU98AVC",
+            "Compendium.world.spells-ishiir-players.lwVKS0ieyFPrjyg4",
+            "Compendium.world.spells-ishiir-players.zym444LBbC8f9JHn"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.SJOPMnFKEP0E9JOE",
+            "Compendium.world.spells-ishiir-players.cSbFy3mB3wmEOgG4"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.taeNynkokifzX0zz",
+            "Compendium.world.spells-ishiir-players.oTb1TVQJ9JFVPGOd"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.v2Wqt8Na14KktubB",
+            "Compendium.world.spells-ishiir-players.qUvDZOyEDy0fpMCL"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 17,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.G0pSYAvU4WEKVO5S"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      }
+    ]
+  },
+  "img": "icons/creatures/magical/spirit-undead-ghost-blue.webp",
+  "_stats": {
+    "systemId": "dnd5e",
+    "systemVersion": "2.4.41",
+    "coreVersion": "10.303",
+    "createdTime": 1777072572464,
+    "modifiedTime": 1777072572464,
+    "lastModifiedBy": "dnd5ebuilder0000"
+  },
+  "_key": "!items!s4255979ab0916a1",
+  "flags": {},
+  "sort": 0
+}

@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "fighter",
     "identifier": "fighter-rune-knight",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Choose Runes",
@@ -94,10 +98,10 @@
   "img": "icons/magic/symbols/runes-etched-steel-blade.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151229,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sf7a4f456f088858",

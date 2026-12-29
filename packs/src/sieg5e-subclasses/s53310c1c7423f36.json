@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "sorcerer",
     "identifier": "sorcerer-clockwork-soul",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -51,16 +55,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s51217eb3a2790a5"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.JpOXFWytKho80ANJ",
+            "Compendium.world.spells-ishiir-players.YgMDRKiRj3NZfc8h",
+            "Compendium.world.spells-ishiir-players.q67iWm2DYBD7E5tC",
+            "Compendium.world.spells-ishiir-players.pJrcuabXYlTSGE4f"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.xGqF6BYS951huTrm",
+            "Compendium.world.spells-ishiir-players.bgTaKSfsc33HvoPU"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.K4uWxJPufgX5qe1y",
+            "Compendium.world.spells-ishiir-players.1ikrLaEqa7e2AH2J"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.vcgLq6Qb0e3eW7c6",
+            "Compendium.world.spells-ishiir-players.h65CARkXdDXAyBiq"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/time/clock-spinning-gold-pink.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151239,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s53310c1c7423f36",

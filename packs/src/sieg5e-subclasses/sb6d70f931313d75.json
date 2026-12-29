@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "paladin",
     "identifier": "paladin-oath-of-the-crown",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -53,16 +57,116 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sb74e820889918d8"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.CA9d0la1Jy3bxLHK",
+            "Compendium.world.spells-ishiir-players.DkmD5SwvhRGBF7Bk"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.Os2YF5opBDtXhsz1",
+            "Compendium.world.spells-ishiir-players.v8lpPDqGdNufMnXs"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.6qhkmXQaRWHUmQse",
+            "Compendium.world.spells-ishiir-players.eZ25DI7IgAHzR4t1"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 13,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.DpHfojOBpcbIYnoC",
+            "Compendium.world.spells-ishiir-players.xrF3E1Yzf05zGlCf"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 17,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.dw9m5cnkmYWvkuaq",
+            "Compendium.world.spells-ishiir-players.M711Xa90nrXKKBrq"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/control/control-influence-crown-gold.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428312,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sb6d70f931313d75",

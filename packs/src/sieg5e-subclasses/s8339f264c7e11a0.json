@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "cleric",
     "identifier": "cleric-protection-domain",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -40,16 +44,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s22ef13b11b46555"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.JpOXFWytKho80ANJ",
+            "Compendium.world.spells-ishiir-players.DkmD5SwvhRGBF7Bk",
+            "Compendium.world.spells-ishiir-players.pJrcuabXYlTSGE4f",
+            "Compendium.world.spells-ishiir-players.aMek68DEX8EDp2Yv"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.bgTaKSfsc33HvoPU",
+            "Compendium.world.spells-ishiir-players.X5Wouj9zSjMigvAZ"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.xrF3E1Yzf05zGlCf",
+            "Compendium.world.spells-ishiir-players.9odYe0sbt6qV4gZd"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.QhCjXgOuwuAj0DNR",
+            "Compendium.world.spells-ishiir-players.h65CARkXdDXAyBiq"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/defensive/shield-barrier-blades-teal.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428307,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s8339f264c7e11a0",

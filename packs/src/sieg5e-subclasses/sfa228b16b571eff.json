@@ -1,0 +1,155 @@
+{
+  "_id": "sfa228b16b571eff",
+  "name": "Sorcerer: Giant Soul (Hill)",
+  "type": "subclass",
+  "system": {
+    "source": "Ishiir",
+    "classIdentifier": "sorcerer",
+    "identifier": "sorcerer-giant-soul-hill",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
+    "advancement": [
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sb844c5f274d9f0a",
+            "Compendium.dnd5e.sieg5e-classfeatures.s3a7a8f4b519f6de"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 6,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sf6275a941e4df9b"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 14,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.se5c14b95479c28a"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 18,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s727b09683ee0279"
+          ]
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.8xGptWn1XT5eXWBG",
+            "Compendium.world.spells-ishiir-players.AVOFTytyibz69D6w",
+            "Compendium.world.spells-ishiir-players.WSPwSflsSoYCLJKZ",
+            "Compendium.world.spells-ishiir-players.aMek68DEX8EDp2Yv"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.SJOPMnFKEP0E9JOE",
+            "Compendium.world.spells-ishiir-players.RdtvjPqkqYkiiEsX"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.4CCO1gihG2AiwOqo",
+            "Compendium.world.spells-ishiir-players.MRaN3P6gmGG7PUpY"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.0on2ThGsIdiQQdj5",
+            "Compendium.world.spells-ishiir-players.zpjxDvmb138DcatN"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      }
+    ]
+  },
+  "img": "icons/skills/social/intimidation-impressing.webp",
+  "_stats": {
+    "systemId": "dnd5e",
+    "systemVersion": "2.4.41",
+    "coreVersion": "10.303",
+    "createdTime": 1777072572464,
+    "modifiedTime": 1777072572464,
+    "lastModifiedBy": "dnd5ebuilder0000"
+  },
+  "_key": "!items!sfa228b16b571eff",
+  "flags": {},
+  "sort": 0
+}

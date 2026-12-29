@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "sorcerer",
     "identifier": "sorcerer-aberrant-mind",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -52,16 +56,99 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sb3ae5d117b90763"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.rlswgvPCODYpZ9O1",
+            "Compendium.world.spells-ishiir-players.X1wAOLZRYp44qVyT",
+            "Compendium.world.spells-ishiir-players.lqG2RNumFZeaS0zp",
+            "Compendium.world.spells-ishiir-players.FJ0qtjaZxCLxYDri",
+            "Compendium.world.spells-ishiir-players.2hkWH2fycxxL1QwW"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.YtnqV53dgbZvu9qt",
+            "Compendium.world.spells-ishiir-players.uosaT6hGIAnpgwbL"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.Rrtv5dHZjD6uwGi4",
+            "Compendium.world.spells-ishiir-players.aOLsag2JFjRvh7w9"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.IW0TaSNmYjRG7s1u",
+            "Compendium.world.spells-ishiir-players.stHZnuFpdsDDIo3b"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/perception/third-eye-blue-red.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151239,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s8b784a9bc3c8016",

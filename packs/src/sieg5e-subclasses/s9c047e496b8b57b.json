@@ -1,0 +1,167 @@
+{
+  "_id": "s9c047e496b8b57b",
+  "name": "Witch: Wildkeepers (Peaks)",
+  "type": "subclass",
+  "system": {
+    "source": "Ishiir",
+    "classIdentifier": "witch",
+    "identifier": "witch-wildkeepers-peaks",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
+    "advancement": [
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sae6804d46759037",
+            "Compendium.dnd5e.sieg5e-classfeatures.sead655e6526c5d3",
+            "Compendium.dnd5e.sieg5e-classfeatures.sea28e5d74fb2b93"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 6,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.se6108ffbbd47c28"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 10,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s596e20af9771616"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 14,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s287d82fc0e6933a"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 18,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sc3bb79125834cb8"
+          ]
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.pRTg9eljtCTSvpEs",
+            "Compendium.world.spells-ishiir-players.8xGptWn1XT5eXWBG",
+            "Compendium.world.spells-ishiir-players.hgyDCPjpSpvPE8vd",
+            "Compendium.world.spells-ishiir-players.T5LICGmVXnQNSwnI"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.RdtvjPqkqYkiiEsX",
+            "Compendium.world.spells-ishiir-players.cuY4dhxcXGtAzX5D"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.MRaN3P6gmGG7PUpY"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.4gZ8l6WoQbXQaEeE",
+            "Compendium.world.spells-ishiir-players.Uj7Z2rdoPwX8OFxr",
+            "Compendium.world.spells-ishiir-players.qUvDZOyEDy0fpMCL"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      }
+    ]
+  },
+  "img": "icons/magic/nature/tree-animated-strike.webp",
+  "_stats": {
+    "systemId": "dnd5e",
+    "systemVersion": "2.4.41",
+    "coreVersion": "10.303",
+    "createdTime": 1777072572464,
+    "modifiedTime": 1777072572464,
+    "lastModifiedBy": "dnd5ebuilder0000"
+  },
+  "_key": "!items!s9c047e496b8b57b",
+  "flags": {},
+  "sort": 0
+}

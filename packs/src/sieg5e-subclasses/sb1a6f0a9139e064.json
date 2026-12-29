@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "cleric",
     "identifier": "cleric-fate-domain",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -42,16 +46,99 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s827b944c48beb26"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.Mr8OdJ64eXg1e2EH",
+            "Compendium.world.spells-ishiir-players.FJ0qtjaZxCLxYDri",
+            "Compendium.world.spells-ishiir-players.JGYClAkIZTmsMboO",
+            "Compendium.world.spells-ishiir-players.AVOFTytyibz69D6w",
+            "Compendium.world.spells-ishiir-players.XEbpCxv1009w9fSq"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.4wBmC5h2HCk9k1rL",
+            "Compendium.world.spells-ishiir-players.XAM5ZSBGGqHE2CS6"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.VkoYQbbkq6kZogA3",
+            "Compendium.world.spells-ishiir-players.Wnfc6hE7L8mhD7CX"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.yu2ugd5GKhF3HtXz",
+            "Compendium.world.spells-ishiir-players.M711Xa90nrXKKBrq"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/control/debuff-chains-ropes-net-white.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428306,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sb1a6f0a9139e064",

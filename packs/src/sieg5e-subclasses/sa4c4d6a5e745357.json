@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "monk",
     "identifier": "monk-way-of-the-long-death",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -57,10 +61,10 @@
   "img": "icons/magic/death/skull-flames-white-blue.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428310,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sa4c4d6a5e745357",

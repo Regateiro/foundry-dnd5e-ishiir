@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "druid",
     "identifier": "druid-circle-of-twilight",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -50,16 +54,35 @@
             "Compendium.dnd5e.sieg5e-classfeatures.seee2e60f89566fc"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.HHbhuF5jiReTxEc8"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/time/day-night-sunset-sunrise.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428309,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s00b9bca45440ef0",

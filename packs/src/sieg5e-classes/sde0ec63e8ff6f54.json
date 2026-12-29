@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "identifier": "blood-hunter",
     "hitDice": "d12",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "type": "Trait",
@@ -434,10 +438,10 @@
   "img": "icons/skills/melee/strike-sword-blood-red.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1780786541330,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sde0ec63e8ff6f54",

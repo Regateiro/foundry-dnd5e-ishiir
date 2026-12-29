@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "cleric",
     "identifier": "cleric-tempest-domain",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -40,16 +44,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sf1cbd9f75494821"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.WQMeMfEygoq9KL9M",
+            "Compendium.world.spells-ishiir-players.TJlhRav5j73m1WrV",
+            "Compendium.world.spells-ishiir-players.oBE6rcL4Xed8uDNQ",
+            "Compendium.world.spells-ishiir-players.0KSCnbWcE22hytKM"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.eXl9ezMzYzM9BcFn",
+            "Compendium.world.spells-ishiir-players.cuY4dhxcXGtAzX5D"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.x3FiPwS9UYQwsVkf",
+            "Compendium.world.spells-ishiir-players.LLJ571v3Bcsjx1lw"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.d7MMoU13fxhxUhoF",
+            "Compendium.world.spells-ishiir-players.0on2ThGsIdiQQdj5"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/earth/orb-ringed-lava-black-orange.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428308,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s16d6b27cd423e8a",

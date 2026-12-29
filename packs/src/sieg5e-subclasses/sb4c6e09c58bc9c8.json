@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "witch",
     "identifier": "witch-veil-wardens",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -62,16 +66,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.scd713748ec18f4d"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.pRTg9eljtCTSvpEs",
+            "Compendium.world.spells-ishiir-players.75dFfWgZanlB2NkQ",
+            "Compendium.world.spells-ishiir-players.RUz6hYQdL8abeeZX",
+            "Compendium.world.spells-ishiir-players.pJrcuabXYlTSGE4f"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.eLfpHgsSgPCF1V2G",
+            "Compendium.world.spells-ishiir-players.gdynPeo70ViDm3KW"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.ydnO27yHMUtUU0V5",
+            "Compendium.world.spells-ishiir-players.DpHfojOBpcbIYnoC"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.dw9m5cnkmYWvkuaq",
+            "Compendium.world.spells-ishiir-players.y5k7VCNePUs9dcQo"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
       }
     ]
   },
   "img": "icons/environment/settlement/watchtower-moonlit-blue.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151243,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sb4c6e09c58bc9c8",

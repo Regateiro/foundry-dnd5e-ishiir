@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "cleric",
     "identifier": "cleric-nature-domain",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -40,16 +44,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sf1ceb3391f4c193"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.XwpVZ0ufZhr8qZhN",
+            "Compendium.world.spells-ishiir-players.PAKMC5nt2odTmQN6",
+            "Compendium.world.spells-ishiir-players.ZLb6OAvuDRpupjNp",
+            "Compendium.world.spells-ishiir-players.zym444LBbC8f9JHn"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.EtjtJ9l7P5M4CAkD",
+            "Compendium.world.spells-ishiir-players.2OYy02TCh0iIYs9H"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.30bSAkoLRnAHtp4S",
+            "Compendium.world.spells-ishiir-players.OAJPHDipK5F7xUeQ"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.e6dFYgiDdxgMT1e6",
+            "Compendium.world.spells-ishiir-players.zpjxDvmb138DcatN"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/nature/beam-hand-leaves-green.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428307,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sea47113af909325",

@@ -1,0 +1,166 @@
+{
+  "_id": "s41249607aba5574",
+  "name": "Witch: Seasons (Summer)",
+  "type": "subclass",
+  "system": {
+    "source": "Ishiir",
+    "classIdentifier": "witch",
+    "identifier": "witch-seasons-summer",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
+    "advancement": [
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s9c98bc635e487c8",
+            "Compendium.dnd5e.sieg5e-classfeatures.sac08d3c9bf96b49"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 6,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s4ec2db3e17e287e"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 10,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s798b998e29eb297"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 14,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s71e692672c0ef22"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 18,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s4e511a87f9eb429"
+          ]
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.0PdxmB6DVxnrE2xv",
+            "Compendium.world.spells-ishiir-players.i5L2ZnceE7BKjh7m",
+            "Compendium.world.spells-ishiir-players.N1EcPVNEdGj4wQDG",
+            "Compendium.world.spells-ishiir-players.rZfopK9eFubf2vg3"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.WwfXr8HMYlGiarHe",
+            "Compendium.world.spells-ishiir-players.Iq5guuCM7EZyoY4O"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.OxTq8TG79J6RpsrD",
+            "Compendium.world.spells-ishiir-players.VkoYQbbkq6kZogA3"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.fO0oud3qjwFz5Gd4",
+            "Compendium.world.spells-ishiir-players.d8srbWbLUqRiHm6W"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      }
+    ]
+  },
+  "img": "icons/magic/time/day-night-sunset-sunrise.webp",
+  "_stats": {
+    "systemId": "dnd5e",
+    "systemVersion": "2.4.41",
+    "coreVersion": "10.303",
+    "createdTime": 1777072572464,
+    "modifiedTime": 1777072572464,
+    "lastModifiedBy": "dnd5ebuilder0000"
+  },
+  "_key": "!items!s41249607aba5574",
+  "flags": {},
+  "sort": 0
+}

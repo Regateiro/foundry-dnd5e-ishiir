@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "sorcerer",
     "identifier": "sorcerer-shadow-magic",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -63,16 +67,99 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s08f734d40eba2ce"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.rlswgvPCODYpZ9O1",
+            "Compendium.world.spells-ishiir-players.ST182Az8fQKYZH2P",
+            "Compendium.world.spells-ishiir-players.Lypza9l5E0lx0kKI",
+            "Compendium.world.spells-ishiir-players.iJVn2q7tYdyerJZW",
+            "Compendium.world.spells-ishiir-players.GCC1PnQ13plV7MUk"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.HHbhuF5jiReTxEc8",
+            "Compendium.world.spells-ishiir-players.gA1S2P96Dooc2ZOE"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.SWfhKgPbmF17uVfI",
+            "Compendium.world.spells-ishiir-players.WLZZjiMiWwYs5BUZ"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.YKldjHUSWG3O7Pvi",
+            "Compendium.world.spells-ishiir-players.g4IUMUlIoZIL1Den"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/unholy/beam-impact-purple.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428314,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sf6970ad15f1604a",

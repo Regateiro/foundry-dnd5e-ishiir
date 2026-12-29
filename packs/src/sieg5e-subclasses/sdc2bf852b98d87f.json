@@ -1,0 +1,167 @@
+{
+  "_id": "sdc2bf852b98d87f",
+  "name": "Blood Hunter: Order of the Profane Soul (Dragon)",
+  "type": "subclass",
+  "system": {
+    "source": "Ishiir",
+    "classIdentifier": "blood-hunter",
+    "identifier": "blood-hunter-order-of-the-profane-soul-dragon",
+    "spellcasting": {
+      "progression": "pact",
+      "ability": "int"
+    },
+    "advancement": [
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s2abdc22c5fe3692",
+            "Compendium.dnd5e.sieg5e-classfeatures.s66cf302a47daec0",
+            "Compendium.dnd5e.sieg5e-classfeatures.sd7d69c11d3d07a4",
+            "Compendium.dnd5e.sieg5e-classfeatures.sd6c2afda321e766"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.se1305391256cfd9",
+            "Compendium.dnd5e.sieg5e-classfeatures.s8ff1fe5fd0f9bb5"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 11,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s51cdf1c0b6c143c"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 15,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.s3e4d42667de312c"
+          ]
+        }
+      },
+      {
+        "title": "Features",
+        "type": "ItemGrant",
+        "level": 18,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.dnd5e.sieg5e-classfeatures.sa4a75d37471457d"
+          ]
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.BGgAHRpnksihITS8",
+            "Compendium.world.spells-ishiir-players.CA9d0la1Jy3bxLHK"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.pRTg9eljtCTSvpEs",
+            "Compendium.world.spells-ishiir-players.e5iePVG8QNzFlqKT"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 13,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.5qu0lQFtvWnNTs3E",
+            "Compendium.world.spells-ishiir-players.xGqF6BYS951huTrm"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 19,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.zkdbQLRx7qqbmJTM",
+            "Compendium.world.spells-ishiir-players.xJxQ9LC0JsJJAFfn"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "int"
+          }
+        }
+      }
+    ]
+  },
+  "img": "icons/creatures/magical/humanoid-silhouette-glowing-pink.webp",
+  "_stats": {
+    "systemId": "dnd5e",
+    "systemVersion": "2.4.41",
+    "coreVersion": "10.303",
+    "createdTime": 1777072572464,
+    "modifiedTime": 1777072572464,
+    "lastModifiedBy": "dnd5ebuilder0000"
+  },
+  "_key": "!items!sdc2bf852b98d87f",
+  "flags": {},
+  "sort": 0
+}

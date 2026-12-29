@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "sorcerer",
     "identifier": "sorcerer-arcane",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -51,16 +55,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s6a6cf519945eee7"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.p9w4tex4mm3pJaTo",
+            "Compendium.world.spells-ishiir-players.24NxtXDLETsWcx0t",
+            "Compendium.world.spells-ishiir-players.9t7mgyycFDYVWDET",
+            "Compendium.world.spells-ishiir-players.mZFyvPjRUSItmhLx"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.5qu0lQFtvWnNTs3E",
+            "Compendium.world.spells-ishiir-players.xGqF6BYS951huTrm"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.yYa4WzpB22CQUqwk",
+            "Compendium.world.spells-ishiir-players.xJxQ9LC0JsJJAFfn"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.dw9m5cnkmYWvkuaq",
+            "Compendium.world.spells-ishiir-players.MTstVkQcaO1oNcHP"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/symbols/runes-star-blue.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151239,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sbe88f4a8f388187",

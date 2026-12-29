@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "cleric",
     "identifier": "cleric-strength-domain",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -40,16 +44,98 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sd6f4bbc50704d74"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.BE6KDxzjGDKKVCee",
+            "Compendium.world.spells-ishiir-players.emFFGJVzIyK5OhJ6",
+            "Compendium.world.spells-ishiir-players.aMek68DEX8EDp2Yv",
+            "Compendium.world.spells-ishiir-players.z2n5XWqVYaVpVqHF"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.Iq5guuCM7EZyoY4O",
+            "Compendium.world.spells-ishiir-players.bgTaKSfsc33HvoPU"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 7,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.30bSAkoLRnAHtp4S",
+            "Compendium.world.spells-ishiir-players.MRaN3P6gmGG7PUpY"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.0on2ThGsIdiQQdj5",
+            "Compendium.world.spells-ishiir-players.e6dFYgiDdxgMT1e6"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "wis"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/control/buff-strength-muscle-damage-orange.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428308,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s4a20dd5e82a63be",

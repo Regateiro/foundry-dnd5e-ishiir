@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "fighter",
     "identifier": "fighter-wyvern-knight",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -68,10 +72,10 @@
   "img": "icons/creatures/reptiles/dragon-winged-blue.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151230,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s56e95c43fc42652",

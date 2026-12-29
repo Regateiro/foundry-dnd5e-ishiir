@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "monk",
     "identifier": "monk-way-of-the-sun-soul",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -57,10 +61,10 @@
   "img": "icons/magic/nature/symbol-sun-yellow.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428311,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s5eef2dbf3819066",

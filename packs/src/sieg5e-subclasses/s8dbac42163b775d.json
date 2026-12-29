@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "wizard",
     "identifier": "wizard-hemomancer",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -56,10 +60,10 @@
   "img": "icons/magic/unholy/projectile-helix-blood-red.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151245,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s8dbac42163b775d",

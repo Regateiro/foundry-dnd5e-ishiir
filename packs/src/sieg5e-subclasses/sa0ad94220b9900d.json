@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "bard",
     "identifier": "bard-college-of-valor",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -41,16 +45,36 @@
             "Compendium.dnd5e.sieg5e-classfeatures.sa13f9910bdba04e"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.bDLFlFKM8loPVMmR",
+            "Compendium.world.spells-ishiir-players.holm3UQi2HN5urYg"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/control/buff-flight-wings-runes-blue-white.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428305,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sa0ad94220b9900d",

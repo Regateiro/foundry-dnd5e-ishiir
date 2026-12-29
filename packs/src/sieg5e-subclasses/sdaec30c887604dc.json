@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "fighter",
     "identifier": "fighter-arcane-archer",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Choose Arcane Shots",
@@ -89,16 +93,37 @@
             "Compendium.dnd5e.sieg5e-classfeatures.s4ffdc1cd89e3c47"
           ]
         }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 3,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.bDLFlFKM8loPVMmR",
+            "Compendium.world.spells-ishiir-players.fPDpAcC5sPwZrJiW",
+            "Compendium.world.spells-ishiir-players.holm3UQi2HN5urYg",
+            "Compendium.world.spells-ishiir-players.zUjvKmzNnkb8E7WG"
+          ],
+          "spell": {
+            "preparation": "always",
+            "uses": {
+              "max": "",
+              "per": ""
+            }
+          }
+        }
       }
     ]
   },
   "img": "icons/magic/sonic/projectile-shock-wave-blue.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151228,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sdaec30c887604dc",

@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "rogue",
     "identifier": "rogue-thief",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -57,10 +61,10 @@
   "img": "icons/skills/movement/feet-winged-boots-brown.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151235,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s07c98d55507a8a3",

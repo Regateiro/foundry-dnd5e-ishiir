@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "fighter",
     "identifier": "fighter-eldritch-knight",
+    "spellcasting": {
+      "progression": "third",
+      "ability": "int"
+    },
     "advancement": [
       {
         "title": "Features",
@@ -68,10 +72,10 @@
   "img": "icons/weapons/swords/sword-flanged-lightning.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151229,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sf4b239982aaf759",

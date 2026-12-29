@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "barbarian",
     "identifier": "barbarian-path-of-the-beast",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -57,10 +61,10 @@
   "img": "icons/creatures/mammals/beast-horned-scaled-glowing-orange.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428300,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sa4efad8bae83823",

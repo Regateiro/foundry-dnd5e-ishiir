@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "fighter",
     "identifier": "fighter-champion",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Choose Fighting Styles",
@@ -106,10 +110,10 @@
   "img": "icons/skills/melee/maneuver-greatsword-yellow.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151228,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sff8351c6b3455a4",

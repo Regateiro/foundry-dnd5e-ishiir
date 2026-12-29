@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "identifier": "summoner",
     "hitDice": "d8",
+    "spellcasting": {
+      "progression": "half",
+      "ability": "cha"
+    },
     "advancement": [
       {
         "type": "Trait",
@@ -245,6 +249,181 @@
         }
       },
       {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 1,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.SP3l47D2dg8DjrA3",
+            "Compendium.world.spells-ishiir-players.YgMDRKiRj3NZfc8h",
+            "Compendium.world.spells-ishiir-players.CjQff6uMMWr3QWPt",
+            "Compendium.world.spells-ishiir-players.fpw1V46gEMIQKRnq",
+            "Compendium.world.spells-ishiir-players.9nQpnPxaf1YvNwkM",
+            "Compendium.world.spells-ishiir-players.75dFfWgZanlB2NkQ",
+            "Compendium.world.spells-ishiir-players.p9w4tex4mm3pJaTo",
+            "Compendium.world.spells-ishiir-players.io3xx9An1dpIhvKu",
+            "Compendium.world.spells-ishiir-players.R1Kuvo7C3Hzzp53e",
+            "Compendium.world.spells-ishiir-players.dyrQFNo52qvk3PNf",
+            "Compendium.world.spells-ishiir-players.YtwCwPJ102xYrW9P",
+            "Compendium.world.spells-ishiir-players.SsXicQTUYeB02sSY",
+            "Compendium.world.spells-ishiir-players.WSPwSflsSoYCLJKZ",
+            "Compendium.world.spells-ishiir-players.KH40J074BhZMWNZm",
+            "Compendium.world.spells-ishiir-players.24NxtXDLETsWcx0t",
+            "Compendium.world.spells-ishiir-players.pJrcuabXYlTSGE4f",
+            "Compendium.world.spells-ishiir-players.kKUJ5el525bUJ0x9"
+          ],
+          "spell": {
+            "preparation": "prepared",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 5,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.esHC6KH9ieq48M9D",
+            "Compendium.world.spells-ishiir-players.Mr8OdJ64eXg1e2EH",
+            "Compendium.world.spells-ishiir-players.RTlhBINTpTpd6pB1",
+            "Compendium.world.spells-ishiir-players.VXIv9ov7MnlLHFCr",
+            "Compendium.world.spells-ishiir-players.pRTg9eljtCTSvpEs",
+            "Compendium.world.spells-ishiir-players.emFFGJVzIyK5OhJ6",
+            "Compendium.world.spells-ishiir-players.3uyEX1ByLpfknCDE",
+            "Compendium.world.spells-ishiir-players.hZjV65mBBlciKsxK",
+            "Compendium.world.spells-ishiir-players.R0fi2991mEFuYj8E",
+            "Compendium.world.spells-ishiir-players.JphkVqc7iP5ylnxv",
+            "Compendium.world.spells-ishiir-players.9t7mgyycFDYVWDET",
+            "Compendium.world.spells-ishiir-players.u1uQYW4L38LuTyij",
+            "Compendium.world.spells-ishiir-players.stxpM699VQGM5WGj",
+            "Compendium.world.spells-ishiir-players.yrTmMfZf2643lXnB",
+            "Compendium.world.spells-ishiir-players.JRq7856ZN2DWMQ28"
+          ],
+          "spell": {
+            "preparation": "prepared",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 9,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.eEP1BD1TMbvQwfto",
+            "Compendium.world.spells-ishiir-players.Y6SKEb7qLIlY9Idy",
+            "Compendium.world.spells-ishiir-players.pt7BeuesxqSpWsDj",
+            "Compendium.world.spells-ishiir-players.xGqF6BYS951huTrm",
+            "Compendium.world.spells-ishiir-players.Iq5guuCM7EZyoY4O",
+            "Compendium.world.spells-ishiir-players.YtnqV53dgbZvu9qt",
+            "Compendium.world.spells-ishiir-players.iqUt1rdfkUTRSQ20",
+            "Compendium.world.spells-ishiir-players.bgTaKSfsc33HvoPU",
+            "Compendium.world.spells-ishiir-players.0ESv6AMbAgzxLGeQ",
+            "Compendium.world.spells-ishiir-players.3epDSLuGUkbCPAqY",
+            "Compendium.world.spells-ishiir-players.ulUxMwXCEjppybfF",
+            "Compendium.world.spells-ishiir-players.gA1S2P96Dooc2ZOE",
+            "Compendium.world.spells-ishiir-players.D7JF6yVsaZTxZWZa",
+            "Compendium.world.spells-ishiir-players.eD5gmQHxFmeWpilT",
+            "Compendium.world.spells-ishiir-players.XP7XpBKimVQnOAxU",
+            "Compendium.world.spells-ishiir-players.QF85Gj88NE9uExef",
+            "Compendium.world.spells-ishiir-players.FwTcZdM2KbgPIF3L"
+          ],
+          "spell": {
+            "preparation": "prepared",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 13,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.yYa4WzpB22CQUqwk",
+            "Compendium.world.spells-ishiir-players.V6XLCVWV6BW8uqDA",
+            "Compendium.world.spells-ishiir-players.DpHfojOBpcbIYnoC",
+            "Compendium.world.spells-ishiir-players.E4F4fb42C8ndoxJR",
+            "Compendium.world.spells-ishiir-players.dWb4srrvkzhsCAvK",
+            "Compendium.world.spells-ishiir-players.YU7KUxU230Ofx1ne",
+            "Compendium.world.spells-ishiir-players.7EsaiMMfqfG963QW",
+            "Compendium.world.spells-ishiir-players.Wnfc6hE7L8mhD7CX",
+            "Compendium.world.spells-ishiir-players.Rrtv5dHZjD6uwGi4",
+            "Compendium.world.spells-ishiir-players.7Sqj5zIYEXf0GtLl",
+            "Compendium.world.spells-ishiir-players.XfNdtAgLVqYerCoM",
+            "Compendium.world.spells-ishiir-players.5E7QEm4ArEfYOpTY",
+            "Compendium.world.spells-ishiir-players.MRaN3P6gmGG7PUpY",
+            "Compendium.world.spells-ishiir-players.h2N8kZPEpUow8gqB",
+            "Compendium.world.spells-ishiir-players.aOLsag2JFjRvh7w9",
+            "Compendium.world.spells-ishiir-players.AHbljveDa1meQwR9",
+            "Compendium.world.spells-ishiir-players.eHgXUBuBWcAh04tg",
+            "Compendium.world.spells-ishiir-players.Iekk5bfrDD7cSCuu",
+            "Compendium.world.spells-ishiir-players.S3oVkY90i0NaEF23"
+          ],
+          "spell": {
+            "preparation": "prepared",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
+        "title": "Spells",
+        "type": "ItemGrant",
+        "level": 17,
+        "icon": "systems/dnd5e/icons/svg/item-grant.svg",
+        "configuration": {
+          "items": [
+            "Compendium.world.spells-ishiir-players.QhCjXgOuwuAj0DNR",
+            "Compendium.world.spells-ishiir-players.CTX1b4gcDAijLTtL",
+            "Compendium.world.spells-ishiir-players.dw9m5cnkmYWvkuaq",
+            "Compendium.world.spells-ishiir-players.OMy2ofGXuSGVp1nr",
+            "Compendium.world.spells-ishiir-players.rNirk1sYPvTEzpYs",
+            "Compendium.world.spells-ishiir-players.NBFf7dUGbdF5rx8d",
+            "Compendium.world.spells-ishiir-players.oCjI804wQcCkLHPZ",
+            "Compendium.world.spells-ishiir-players.01z1VmMsHihjDCYB",
+            "Compendium.world.spells-ishiir-players.aKUpA27wo0ETQVoS",
+            "Compendium.world.spells-ishiir-players.e6dFYgiDdxgMT1e6",
+            "Compendium.world.spells-ishiir-players.y5k7VCNePUs9dcQo",
+            "Compendium.world.spells-ishiir-players.qVCGC7BQMuAplYjP",
+            "Compendium.world.spells-ishiir-players.im0ZlSGI9WfRfhCD",
+            "Compendium.world.spells-ishiir-players.jVAPzIQkVCoXRayI",
+            "Compendium.world.spells-ishiir-players.r2VhjqtQb63HTyuA",
+            "Compendium.world.spells-ishiir-players.R1PEXSKT4iztPxC4",
+            "Compendium.world.spells-ishiir-players.Vpv6pVb0GVlZPk6V"
+          ],
+          "spell": {
+            "preparation": "prepared",
+            "uses": {
+              "max": "",
+              "per": ""
+            },
+            "ability": "cha"
+          }
+        }
+      },
+      {
         "title": "Hit Points",
         "type": "HitPoints",
         "icon": "systems/dnd5e/icons/svg/hit-points.svg",
@@ -316,10 +495,10 @@
   "img": "icons/creatures/abilities/wolf-heads-swirl-purple.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1780786541330,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s45bbce9d5d0d25e",

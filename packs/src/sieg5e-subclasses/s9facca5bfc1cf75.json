@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "summoner",
     "identifier": "summoner-eidolon-master",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Choose Evolution Feats",
@@ -119,10 +123,10 @@
   "img": "icons/creatures/magical/construct-iron-stomping-yellow.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777217151239,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s9facca5bfc1cf75",

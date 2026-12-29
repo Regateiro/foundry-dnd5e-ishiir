@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "wizard",
     "identifier": "wizard-order-of-scribes",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -58,10 +62,10 @@
   "img": "icons/sundries/scrolls/scroll-yellow-teal.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428318,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s0752b48254731f7",

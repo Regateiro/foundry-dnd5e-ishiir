@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "druid",
     "identifier": "druid-circle-of-dreams",
+    "spellcasting": {
+      "progression": "none",
+      "ability": ""
+    },
     "advancement": [
       {
         "title": "Features",
@@ -56,10 +60,10 @@
   "img": "icons/magic/unholy/orb-swirling-teal.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428308,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!s4a7a35171795c55",

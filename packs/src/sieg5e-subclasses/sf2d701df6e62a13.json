@@ -6,6 +6,10 @@
     "source": "Ishiir",
     "classIdentifier": "barbarian",
     "identifier": "barbarian-path-of-the-ancestral-guardian",
+    "spellcasting": {
+      "progression": "none",
+      "ability": "wis"
+    },
     "advancement": [
       {
         "title": "Features",
@@ -56,10 +60,10 @@
   "img": "icons/magic/control/silhouette-hold-change-green.webp",
   "_stats": {
     "systemId": "dnd5e",
-    "systemVersion": "2.4.9",
+    "systemVersion": "2.4.41",
     "coreVersion": "10.303",
     "createdTime": 1777072572464,
-    "modifiedTime": 1777218428300,
+    "modifiedTime": 1777072572464,
     "lastModifiedBy": "dnd5ebuilder0000"
   },
   "_key": "!items!sf2d701df6e62a13",
