@@ -5,6 +5,11 @@ All notable player- and GM-facing changes to the Sieg5e system are documented he
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.42] - 2026-12-29
+
+### Added
+- Ishiir classes now include their spellcasting progression and class spell lists, granting their class spells automatically at the appropriate levels.
+
 ## [2.4.41] - 2026-12-27
 
 ### Fixed
